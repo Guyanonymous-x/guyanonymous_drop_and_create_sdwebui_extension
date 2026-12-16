@@ -55,3 +55,9 @@ A change takes effect after a restart. Each folder gets its own index (`wildcard
 | `saved_prompts\` | Your saved prompt files, presets and UberPrompt layouts. |
 
 The **I'm 19+** switch (top right of the tab) shows adult, nudity, graphic medical and 18+ faith content while it's on. It is always off when the WebUI starts.
+
+## License
+
+Free for non-commercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The prompts and images you create with it are yours, including for commercial use such as selling your images. For any other commercial use of the software, open an issue to ask for permission.
+
+Guyanonymous' Wildcards 2027 is Guy's work and isn't covered by this license; it is downloaded from his own releases page.
