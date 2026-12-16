@@ -18,7 +18,7 @@ Any one of these:
   git clone https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension.git
   ```
   then restart the WebUI.
-- **Without git:** download `Drop_and_Create_Forge_Neo_extension_v3.1.zip` from https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension/releases/latest, unzip it into your WebUI's `extensions` folder, then restart the WebUI.
+- **Without git:** download `Drop_and_Create_Forge_Neo_extension_v3.1.1.zip` from https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension/releases/latest, unzip it into your WebUI's `extensions` folder, then restart the WebUI.
 
 A **Drop and Create** tab appears. On the first start the extension downloads **Guyanonymous' Wildcards 2027 v3.1** (the 18 module zips, about 140 MB, from https://github.com/Guyanonymous-x/guyanonymous_wildcards_2027/releases) into its `wildcards` folder, checks each against its known checksum, and reads every list once (a few minutes in all). This runs in the background: the WebUI works as usual meanwhile, its console window shows progress, and the tab fills in when it's ready. If the download stops part way, restart the WebUI and it carries on.
 

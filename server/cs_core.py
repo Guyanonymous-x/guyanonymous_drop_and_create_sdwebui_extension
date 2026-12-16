@@ -10,7 +10,7 @@ VAR_RX = re.compile(r"\$\{(\w+)(=([^{}]*))?\}")
 SAFE_FILE = re.compile(r"^[A-Za-z0-9 _\-.()]+$")
 # Drop and Create's version is the Wildcards 2027 release it is made for.
 # Change both together when moving to a new release.
-APP_VERSION = "v3.1"
+APP_VERSION = "v3.1.1"
 RELEASE_API ="https://api.github.com/repos/Guyanonymous-x/guyanonymous_wildcards_2027/releases/latest"
 
 
