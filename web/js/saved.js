@@ -1,4 +1,4 @@
-/* CreateSomething: saved files and recent prompts. */
+/* Drop and Create: saved files and recent prompts. */
 (function (CS) {
   const { el, $ } = CS;
 

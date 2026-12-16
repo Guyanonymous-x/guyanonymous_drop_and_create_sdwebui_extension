@@ -1,6 +1,6 @@
-"""CreateSomething for Forge Neo, Forge, reForge and AUTOMATIC1111-style WebUIs.
+"""Drop and Create for Forge Neo, Forge, reForge and AUTOMATIC1111-style WebUIs.
 
-Adds a "CreateSomething" tab (the same app as the standalone version) and lets it send prompts to
+Adds a "Drop and Create" tab (the same app as the standalone version) and lets it send prompts to
 txt2img / img2img, or to the start or end of the "Prompts from file or textbox" script's list.
 It only reads the wildcard lists; it never changes them.
 """
@@ -32,7 +32,7 @@ class _FreshStaticFiles(StaticFiles):
         return resp
 
 WEB = os.path.join(EXT, "web")
-SECTION = ("createsomething", "CreateSomething")
+SECTION = ("drop_and_create", "Drop and Create")
 SRC_OWN = "This extension's wildcards folder"
 SRC_DP = "Dynamic Prompts' wildcards folder"
 SRC_CUSTOM = "Another folder (below)"
@@ -43,13 +43,23 @@ _lib_lock = threading.Lock()
 
 def _config():
     try:
-        return json.load(open(os.path.join(EXT, "createsomething.config.json"), encoding="utf-8-sig"))
+        return json.load(open(os.path.join(EXT, "drop_and_create.config.json"), encoding="utf-8-sig"))
     except Exception:
         return {}
 
 
+# Settings saved before the rename to Drop and Create are still read.
+OLD_KEYS = {"drop_and_create_source": "createsomething_source",
+            "drop_and_create_custom_dir": "createsomething_custom_dir"}
+
+
 def _opt(name, default=None):
-    return getattr(shared.opts, name, default) if hasattr(shared, "opts") else default
+    if not hasattr(shared, "opts"):
+        return default
+    data = getattr(shared.opts, "data", None) or {}
+    if name not in data and OLD_KEYS.get(name) in data:
+        return data[OLD_KEYS[name]]
+    return getattr(shared.opts, name, default)
 
 
 def _dynamic_prompts_dir():
@@ -68,17 +78,17 @@ def _dynamic_prompts_dir():
 def _source():
     cfg = _config()
     own = os.path.join(EXT, cfg.get("wildcardsDir", "wildcards"))
-    choice = _opt("createsomething_source", SRC_OWN)
+    choice = _opt("drop_and_create_source", SRC_OWN)
     if choice == SRC_DP:
         d = _dynamic_prompts_dir()
         if d:
             return d
-        print("[CreateSomething] Dynamic Prompts' wildcards folder not found; using this extension's own.")
+        print("[Drop and Create] Dynamic Prompts' wildcards folder not found; using this extension's own.")
     elif choice == SRC_CUSTOM:
-        d = (_opt("createsomething_custom_dir", "") or "").strip()
+        d = (_opt("drop_and_create_custom_dir", "") or "").strip()
         if d and os.path.isdir(d):
             return d
-        print("[CreateSomething] The folder in settings was not found; using this extension's own.")
+        print("[Drop and Create] The folder in settings was not found; using this extension's own.")
     return own
 
 
@@ -105,18 +115,18 @@ def _build_in_background():
         import get_lists
         if not get_lists.have_lists(own):
             try:
-                get_lists.get_lists(own, log=lambda m: print("[CreateSomething]", m, flush=True))
+                get_lists.get_lists(own, log=lambda m: print("[Drop and Create]", m, flush=True))
             except Exception as e:  # keep Forge running whatever happens
-                print("[CreateSomething] Could not download the lists:", e)
+                print("[Drop and Create] Could not download the lists:", e)
                 return
     lib = get_lib()
     if not lib.loaded:
-        print("[CreateSomething] Reading the wildcard lists (first start, about a minute)...")
+        print("[Drop and Create] Reading the wildcard lists (first start, about a minute)...")
         try:
             lib.rebuild()
-            print("[CreateSomething] Ready.")
+            print("[Drop and Create] Ready.")
         except Exception as e:  # keep Forge running whatever happens
-            print("[CreateSomething] Could not build the index:", e)
+            print("[Drop and Create] Could not build the index:", e)
 
 
 def on_app_started(_demo, app):
@@ -132,25 +142,30 @@ def on_app_started(_demo, app):
         status, obj = await run_in_threadpool(get_lib().handle, request.method, path, q, body)
         return JSONResponse(obj, status_code=status, headers={"Cache-Control": "no-store"})
 
-    app.add_api_route("/createsomething/api/{path:path}", api, methods=["GET", "POST"], include_in_schema=False)
-    app.mount("/createsomething/app", _FreshStaticFiles(directory=WEB, html=True), name="createsomething_app")
+    app.add_api_route("/drop_and_create/api/{path:path}", api, methods=["GET", "POST"], include_in_schema=False)
+    app.mount("/drop_and_create/app", _FreshStaticFiles(directory=WEB, html=True), name="drop_and_create_app")
     threading.Thread(target=_build_in_background, daemon=True).start()
 
 
 def on_ui_tabs():
     with gr.Blocks(analytics_enabled=False) as tab:
-        gr.HTML('<iframe id="createsomething_frame" src="createsomething/app/index.html?host=forge" '
+        gr.HTML('<iframe id="drop_and_create_frame" src="drop_and_create/app/index.html?host=forge" '
                 'style="width:100%;height:calc(100vh - 140px);min-height:640px;border:0;border-radius:8px" '
-                'title="CreateSomething"></iframe>')
-    return [(tab, "CreateSomething", "createsomething")]
+                'title="Drop and Create"></iframe>')
+    return [(tab, "Drop and Create", "drop_and_create")]
 
 
 def on_ui_settings():
-    shared.opts.add_option("createsomething_source", shared.OptionInfo(
-        SRC_OWN, "Where CreateSomething reads the wildcard lists from", gr.Radio,
+    shared.opts.add_option("drop_and_create_source", shared.OptionInfo(
+        SRC_OWN, "Where Drop and Create reads the wildcard lists from", gr.Radio,
         {"choices": [SRC_OWN, SRC_DP, SRC_CUSTOM]}, section=SECTION).needs_restart())
-    shared.opts.add_option("createsomething_custom_dir", shared.OptionInfo(
+    shared.opts.add_option("drop_and_create_custom_dir", shared.OptionInfo(
         "", "Other folder (when 'Another folder' is chosen above)", section=SECTION).needs_restart())
+    data = getattr(shared.opts, "data", None)
+    if isinstance(data, dict):  # carry settings over from the old CreateSomething names
+        for new, old in OLD_KEYS.items():
+            if new not in data and old in data:
+                data[new] = data[old]
 
 
 script_callbacks.on_app_started(on_app_started)

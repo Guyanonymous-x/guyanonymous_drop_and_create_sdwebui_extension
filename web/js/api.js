@@ -1,4 +1,4 @@
-/* CreateSomething: talks to the local server (serve.py or the Forge extension). */
+/* Drop and Create: talks to the local server (serve.py or the Forge extension). */
 (function (CS) {
   const base = (() => {
     const p = location.pathname;

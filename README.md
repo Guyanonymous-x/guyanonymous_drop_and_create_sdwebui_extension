@@ -1,10 +1,10 @@
-# CreateSomething for Forge Neo
+# Guyanonymous' Drop and Create for Forge Neo
 
-The CreateSomething prompt builder as a tab in **Forge Neo**, and other WebUIs of the same family (Forge, reForge, AUTOMATIC1111). It builds prompts from **Guyanonymous' Wildcards 2027** lists and sends them where you want them.
+The Drop and Create prompt builder as a tab in **Forge Neo**, and other WebUIs of the same family (Forge, reForge, AUTOMATIC1111). It builds prompts from **Guyanonymous' Wildcards 2027** lists and sends them where you want them.
 
 The extension only reads the lists. It never changes them and adds no sentences of its own.
 
-**Guides:** [Install, step by step](docs/INSTALL.md) · [Using CreateSomething](docs/USER_GUIDE.md)
+**Guides:** [Install, step by step](docs/INSTALL.md) · [Using Drop and Create](docs/USER_GUIDE.md)
 
 ## Install
 
@@ -18,11 +18,11 @@ Any one of these:
   git clone https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension.git
   ```
   then restart the WebUI.
-- **Without git:** download `CreateSomething_Forge_Neo_extension_v3.1.zip` from https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension/releases/latest, unzip it into your WebUI's `extensions` folder, then restart the WebUI.
+- **Without git:** download `Drop_and_Create_Forge_Neo_extension_v3.1.zip` from https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension/releases/latest, unzip it into your WebUI's `extensions` folder, then restart the WebUI.
 
-A **CreateSomething** tab appears. On the first start the extension downloads **Guyanonymous' Wildcards 2027 v3.1** (the 18 module zips, about 140 MB, from https://github.com/Guyanonymous-x/guyanonymous_wildcards_2027/releases) into its `wildcards` folder, checks each against its known checksum, and reads every list once (a few minutes in all). This runs in the background: the WebUI works as usual meanwhile, its console window shows progress, and the tab fills in when it's ready. If the download stops part way, restart the WebUI and it carries on.
+A **Drop and Create** tab appears. On the first start the extension downloads **Guyanonymous' Wildcards 2027 v3.1** (the 18 module zips, about 140 MB, from https://github.com/Guyanonymous-x/guyanonymous_wildcards_2027/releases) into its `wildcards` folder, checks each against its known checksum, and reads every list once (a few minutes in all). This runs in the background: the WebUI works as usual meanwhile, its console window shows progress, and the tab fills in when it's ready. If the download stops part way, restart the WebUI and it carries on.
 
-Already have the lists? Unzip the v3.1 module zips (not the ALLMODULES or CORE_Modules bundles) into the extension's `wildcards` folder, with Guy's `README_Guyanonymous_Wildcards_2027.txt` beside them, or choose another folder under *Settings ▸ CreateSomething*. Then nothing is downloaded.
+Already have the lists? Unzip the v3.1 module zips (not the ALLMODULES or CORE_Modules bundles) into the extension's `wildcards` folder, with Guy's `README_Guyanonymous_Wildcards_2027.txt` beside them, or choose another folder under *Settings ▸ Drop and Create*. Then nothing is downloaded.
 
 No extra Python packages are needed. To update, use **Extensions ▸ Installed ▸ Check for updates**, or `git pull` in the extension's folder.
 
@@ -36,7 +36,7 @@ Every result, saved prompt and UberPrompt has a **Send to Forge…** button:
 
 ## Where it reads the lists from
 
-Settings ▸ **CreateSomething**:
+Settings ▸ **Drop and Create**:
 
 - *This extension's wildcards folder* (the default),
 - *Dynamic Prompts' wildcards folder*, or
@@ -48,10 +48,10 @@ A change takes effect after a restart. Each folder gets its own index (`wildcard
 
 | Folder | What it holds |
 |---|---|
-| `scripts\createsomething.py` | Adds the tab, the settings and the app's routes (`/createsomething/app/`, `/createsomething/api/`). |
+| `scripts\drop_and_create.py` | Adds the tab, the settings and the app's routes (`/drop_and_create/app/`, `/drop_and_create/api/`). |
 | `web\js\forge.js` | Puts sent prompts into Forge's boxes (the tab's page fills them directly, so it also works when the extension folder is a link). |
 | `wildcards\` | Guy's lists, downloaded on first start. |
-| `web\`, `server\`, `data\`, `tools\` | The app, copied from the standalone CreateSomething by `tools\sync_extension.py` there. Change them there, not here. |
+| `web\`, `server\`, `data\`, `tools\` | The app, copied from the standalone Drop and Create by `tools\sync_extension.py` there. Change them there, not here. |
 | `saved_prompts\` | Your saved prompt files, presets and UberPrompt layouts. |
 
 The **I'm 19+** switch (top right of the tab) shows adult, nudity, graphic medical and 18+ faith content while it's on. It is always off when the WebUI starts.

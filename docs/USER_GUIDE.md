@@ -1,6 +1,6 @@
-# Using CreateSomething
+# Using Guyanonymous' Drop and Create
 
-CreateSomething builds image prompts from **Guyanonymous' Wildcards 2027**: 210,968 lists in 18 modules, covering people, clothing, jobs, animals, creatures, vehicles, objects, rooms, places, events, styles and more. You choose what you care about, and the rest is picked at random, weighted the way the lists are.
+Drop and Create builds image prompts from **Guyanonymous' Wildcards 2027**: 210,968 lists in 18 modules, covering people, clothing, jobs, animals, creatures, vehicles, objects, rooms, places, events, styles and more. You choose what you care about, and the rest is picked at random, weighted the way the lists are.
 
 The app only reads the lists. It never changes them, and it never adds words of its own to your prompt.
 

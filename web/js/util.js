@@ -1,4 +1,4 @@
-/* CreateSomething: small helpers shared by every page. */
+/* Drop and Create: small helpers shared by every page. */
 window.CS = window.CS || {};
 (function (CS) {
   const $ = (s, r = document) => r.querySelector(s);

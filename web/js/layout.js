@@ -1,4 +1,4 @@
-/* CreateSomething — adjustable panels.
+/* Drop and Create — adjustable panels.
    Column panels get drag handles between them; they start at equal widths.
    Drag a handle to resize the two panels beside it; double-click it to make all equal again.
    Widths are remembered per page (localStorage cs.layout.<key>). */

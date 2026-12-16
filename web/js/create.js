@@ -1,4 +1,4 @@
-/* CreateSomething: the Create page. */
+/* Drop and Create: the Create page. */
 (function (CS) {
   const { el, $, $$ } = CS;
   const C = CS.C = {

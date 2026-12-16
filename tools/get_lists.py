@@ -2,7 +2,7 @@
 
     python tools/get_lists.py [wildcards folder]
 
-Gets the 18 module zips of the release this version of CreateSomething is made for from Guy's
+Gets the 18 module zips of the release this version of Drop and Create is made for from Guy's
 GitHub releases page, checks each against its known checksum, and unzips them. About 140 MB to
 download; about 1 GB once unzipped. If it stops part way, run it again: finished downloads are kept
 until everything is unzipped. Only Python's standard library is used.
@@ -60,7 +60,7 @@ def _download(name, size, sha, folder, log):
     path = os.path.join(folder, name)
     if os.path.isfile(path) and os.path.getsize(path) == size and _sha256(path) == sha:
         return path
-    req = urllib.request.Request(BASE + name, headers={"User-Agent": "CreateSomething"})
+    req = urllib.request.Request(BASE + name, headers={"User-Agent": "Guyanonymous-Drop-and-Create"})
     tmp = path + ".part"
     for attempt in range(3):
         try:

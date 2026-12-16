@@ -1,4 +1,4 @@
-/* CreateSomething: the searchable dropdown used for every list. Each option shows once. */
+/* Drop and Create: the searchable dropdown used for every list. Each option shows once. */
 (function (CS) {
   const el = CS.el;
   const MAX = 600;

@@ -1,4 +1,4 @@
-/* CreateSomething: fills in lists the way the wildcard extensions do, with choices the user can fix.
+/* Drop and Create: fills in lists the way the wildcard extensions do, with choices the user can fix.
 
 A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...] }, open }
   pick  null = Random (weighted by how often a line is repeated), or the index of a line

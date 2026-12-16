@@ -1,4 +1,4 @@
-/* CreateSomething: the person builder. Turns simple choices into one of the release's person makers
+/* Drop and Create: the person builder. Turns simple choices into one of the release's person makers
    (e.g. f_create_random_woman_short_age25_34) and only offers combinations that exist. */
 (function (CS) {
   const { el } = CS;

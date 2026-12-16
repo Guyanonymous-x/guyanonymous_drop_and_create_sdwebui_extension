@@ -1,12 +1,12 @@
 Required Notice: Copyright (c) 2026 Guyanonymous-x (https://github.com/Guyanonymous-x)
 
-CreateSomething is licensed under the **PolyForm Noncommercial License 1.0.0**, which is copied in full below.
+Guyanonymous' Drop and Create is licensed under the **PolyForm Noncommercial License 1.0.0**, which is copied in full below.
 
 ## Additional permission: what you make is yours
 
-The prompts and images you create with CreateSomething are yours, including for commercial use such as selling your images. The license below covers only the software.
+The prompts and images you create with Drop and Create are yours, including for commercial use such as selling your images. The license below covers only the software.
 
-This permission is given by the licensor in addition to the license below, and doesn't change it. It covers only CreateSomething: the **Guyanonymous' Wildcards 2027** lists are Guy's work and aren't part of this software or this license.
+This permission is given by the licensor in addition to the license below, and doesn't change it. It covers only Drop and Create: the **Guyanonymous' Wildcards 2027** lists are Guy's work and aren't part of this software or this license.
 
 For any other commercial use of the software, open an issue on the project's GitHub page to ask for permission.
 

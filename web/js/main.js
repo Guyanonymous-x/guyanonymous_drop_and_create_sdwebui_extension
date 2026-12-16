@@ -1,4 +1,4 @@
-/* CreateSomething: start-up, tabs, theme, the 19+ switch and settings. */
+/* Drop and Create: start-up, tabs, theme, the 19+ switch and settings. */
 (function (CS) {
   const { el, $, $$ } = CS;
 
@@ -114,7 +114,7 @@
     CS.initUber();
     CS.initSaved();
     if (CS.inForge) window.addEventListener("message", e => {
-      if (e.origin === location.origin && e.data && e.data.type === "createsomething-sent") CS.toast(e.data.ok ? "Sent to Forge" : (e.data.msg || "Forge didn't take it"), 4000);
+      if (e.origin === location.origin && e.data && e.data.type === "drop-and-create-sent") CS.toast(e.data.ok ? "Sent to Forge" : (e.data.msg || "Forge didn't take it"), 4000);
     });
   }
   window.addEventListener("DOMContentLoaded", start);

@@ -1,4 +1,4 @@
-"""CreateSomething core: reads the wildcards index and lists, and saves prompts.
+"""Drop and Create core: reads the wildcards index and lists, and saves prompts.
 
 Used by serve.py (standalone app) and by the Forge Neo extension, so both answer the same API.
 Never writes to the wildcards folder. Writes only inside the saved-prompts folder.
@@ -8,7 +8,7 @@ from collections import Counter, OrderedDict
 
 VAR_RX = re.compile(r"\$\{(\w+)(=([^{}]*))?\}")
 SAFE_FILE = re.compile(r"^[A-Za-z0-9 _\-.()]+$")
-# CreateSomething's version is the Wildcards 2027 release it is made for.
+# Drop and Create's version is the Wildcards 2027 release it is made for.
 # Change both together when moving to a new release.
 APP_VERSION = "v3.1"
 RELEASE_API ="https://api.github.com/repos/Guyanonymous-x/guyanonymous_wildcards_2027/releases/latest"
@@ -244,7 +244,7 @@ class Library:
         return {"ok": True}
 
     def release_check(self):
-        req = urllib.request.Request(RELEASE_API, headers={"User-Agent": "CreateSomething", "Accept": "application/vnd.github+json"})
+        req = urllib.request.Request(RELEASE_API, headers={"User-Agent": "Guyanonymous-Drop-and-Create", "Accept": "application/vnd.github+json"})
         with urllib.request.urlopen(req, timeout=10) as r:
             d = json.load(r)
         return {"latest": d.get("tag_name") or d.get("name"), "url": d.get("html_url"), "have": self.meta.get("release")}

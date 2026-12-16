@@ -1,4 +1,4 @@
-"""Build the CreateSomething index from an unzipped Guyanonymous' Wildcards 2027 folder.
+"""Build the Drop and Create index from an unzipped Guyanonymous' Wildcards 2027 folder.
 
 Reads the wildcards folder (never writes to it) and writes wildcards_index/:
   meta.json            release, counts, menus with subject counts, add-ons

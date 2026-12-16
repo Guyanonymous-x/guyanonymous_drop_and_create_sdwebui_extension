@@ -1,4 +1,4 @@
-/* CreateSomething: the UberPrompt page. Prompts sit in boxes you can drag into order; on boxes are joined with one space. */
+/* Drop and Create: the UberPrompt page. Prompts sit in boxes you can drag into order; on boxes are joined with one space. */
 (function (CS) {
   const { el, $ } = CS;
   let boxes = CS.store.get("uber", []); // [{id, text, src, on}]

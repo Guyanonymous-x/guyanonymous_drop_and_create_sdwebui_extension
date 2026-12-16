@@ -1,4 +1,4 @@
-/* CreateSomething inside Forge / reForge / A1111: puts prompts where you chose.
+/* Drop and Create inside Forge / reForge / A1111: puts prompts where you chose.
    The app's page is served by Forge itself (same address), so it fills Forge's boxes directly.
    Targets: txt2img / img2img prompt box, or the "List of prompt inputs" box of the
    "Prompts from file or textbox" script (added at the beginning or end; existing lines are kept). */

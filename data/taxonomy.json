@@ -1,5 +1,5 @@
 {
-  "_about": "Menu map for CreateSomething. Each menu lists folder prefixes (module/folder/...) inside wildcards\\. 'exclude' removes sub-folders. 'adult': true hides the whole menu until 'I'm 19+' is on. Edit freely; re-run tools/build_index.py afterwards.",
+  "_about": "Menu map for Drop and Create. Each menu lists folder prefixes (module/folder/...) inside wildcards\\. 'exclude' removes sub-folders. 'adult': true hides the whole menu until 'I'm 19+' is on. Edit freely; re-run tools/build_index.py afterwards.",
   "menus": [
     {"id": "person", "label": "Person", "icon": "🧑", "builder": "person",
      "blurb": "A person by sex, age, build and look, or a ready-made person scene.",
