@@ -55,6 +55,48 @@ window.CS = window.CS || {};
 
   CS.debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
+  /* "?" tips: a small button beside a control. Clicking it shows what the control does; clicking
+     elsewhere, Esc or scrolling hides it. CS.tip(text) makes one; elements in the page with
+     data-tip="…" get one from CS.tips.scan() (after the element, or inside it with data-tip-at="in"). */
+  let tipEl = null, tipFor = null;
+  function hideTip() { if (tipEl) tipEl.classList.add("hidden"); tipFor = null; }
+  function showTip(anchor, text) {
+    if (!tipEl) {
+      tipEl = CS.el("div", { class: "tippop hidden", role: "tooltip" });
+      document.body.append(tipEl);
+      document.addEventListener("click", e => { if (!e.target.closest(".tippop, .tipq")) hideTip(); });
+      document.addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
+      window.addEventListener("resize", hideTip);
+      document.addEventListener("scroll", hideTip, true);
+    }
+    if (tipFor === anchor) { hideTip(); return; }
+    tipFor = anchor;
+    tipEl.textContent = text;
+    tipEl.classList.remove("hidden");
+    const r = anchor.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+    let y = r.bottom + 6;
+    if (y + h > innerHeight - 8) y = r.top - h - 6;
+    tipEl.style.left = x + "px"; tipEl.style.top = Math.max(8, y) + "px";
+  }
+  CS.tip = function (text) {
+    if (!text) return null;
+    const b = CS.el("button", { type: "button", class: "tipq", "aria-label": "What is this?", title: "What is this?" }, "?");
+    b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); showTip(b, text); });
+    return b;
+  };
+  CS.tips = {
+    hide: hideTip,
+    scan(root = document) {
+      for (const e of root.querySelectorAll("[data-tip]")) {
+        if (e.dataset.tipDone) continue;
+        e.dataset.tipDone = "1";
+        const b = CS.tip(e.dataset.tip);
+        if (e.dataset.tipAt === "in") e.append(b); else e.after(b);
+      }
+    },
+  };
+
   /* Seeded random numbers (mulberry32) so a seed gives the same prompt again. */
   CS.rng = function (seed) {
     let a = seed >>> 0;
@@ -125,12 +167,12 @@ window.CS = window.CS || {};
         CS.el("option", { value: "replace" }, "Replace what is there"),
         CS.el("option", { value: "start" }, "Add at the beginning"),
         CS.el("option", { value: "end" }, "Add at the end"));
-      const go = el("input", { type: "checkbox" });
+      const go = CS.el("input", { type: "checkbox" });
       const last = CS.store.get("forgeSend", {}); if (last.t) tgt.value = last.t; if (last.w) where.value = last.w; go.checked = !!last.g;
       const syncWhere = () => { where.options[0].disabled = tgt.value.endsWith("_pff"); if (where.options[0].disabled && where.value === "replace") where.value = "end"; };
       tgt.onchange = syncWhere; syncWhere();
       box.append(CS.el("h3", {}, "Send to Forge"),
-        lines && lines.length > 1 ? CS.el("p", { class: "muted small" }, `${lines.length} prompts, one per line.`) : null,
+        lines && lines.length > 1 ? CS.el("p", { class: "muted small" }, `${lines.length} prompts, one per line.`) : "",
         CS.el("div", { class: "field" }, CS.el("label", {}, "Where"), tgt),
         CS.el("div", { class: "field" }, CS.el("label", {}, "How"), where),
         CS.el("label", { class: "small" }, go, " Go to that tab after sending"),

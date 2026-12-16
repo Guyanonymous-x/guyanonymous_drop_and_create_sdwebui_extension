@@ -32,7 +32,7 @@ The subjects in the chosen menu. Use the folder dropdown and the **Filter…** b
 - **Options**, when the subject has them:
   - **Short / Medium / Long:** how much detail.
   - **Look only:** just the look, without the scene.
-  - **Named:** includes a name.
+  - **Named:** uses the subject's `_named` list.
   - **Full scene:** the subject in a complete setting.
 - **Person** subjects have their own form:
   - **Who:** woman, man, trans, intersex, nonbinary and more, or *Anyone*.
@@ -41,8 +41,14 @@ The subjects in the chosen menu. Use the folder dropdown and the **Filter…** b
   - **Clothing:** *Body only* describes the body without clothes; pick clothes with an add-on or the Outfit menu. *With clothes* includes them. Topless, Bottomless and Nude appear only while 19+ is on.
   - **Age shown:** *Looks older* shows the person as looking older than their stated age.
   - **Heritage & look:** *Linked* has hair, skin and features follow the person's heritage. *Unlinked* picks them independently.
-  - **Name** and **Traits:** each switches on or off.
+  - **Name:** *Named* starts the description "a woman, …" or "a person, …" so it can follow a name you give.
+  - **Traits:** adds more about the body and look (frame, chest, makeup, conditions). Only the gender-diverse kinds have it.
   - Only combinations that exist in the lists can be chosen.
+- **👥 Build a group** (in the Person menu) uses the release's own scenes for 2 or 3 people. As the release's rule says, each person is named first, then described; then how they get on, their expressions, the place and the camera.
+  - **People:** 2 or 3. **Mood:** Any, Positive, Mixed or Negative.
+  - For each person, **Who** is the scene's own woman or man, or a person you build: pick the kind, the age band and the clothing (*With clothes*, *Body only*, or *Nude* while 19+ is on). Person 1 is described first.
+  - Kinds that lean feminine take a woman's name in the scene and kinds that lean masculine take a man's; the others fit either.
+  - If you lock a scene and then change someone so they don't fit it, a ⚠ line says so.
 - **Quick or Detailed:**
   - **Quick** rolls everything inside at random.
   - **Detailed** shows every choice inside the subject, as deep as it goes. Click a choice to pick from its options (each option is listed once). Click 🔓 to keep what was rolled, so new rolls leave it alone.
@@ -50,16 +56,21 @@ The subjects in the chosen menu. Use the folder dropdown and the **Filter…** b
   - **+ Art style:** wraps your subject when the style has a place for it.
   - **+ Camera, lens & light**, **+ Weather & setting** and **+ Action & pose.**
   - Each add-on has 📌 (keep it when you change subject), ↑ (move it up) and ✕ (remove it).
+  - **Pronouns:** add-on lines that say "she" or "he" are only used when they fit. A built person uses the release's pronouns for that kind: she/her for women, he/him for men, they/them for every other kind. A group uses neither "she" nor "he". Other subjects are read from their own text. If a line you locked doesn't fit, a ⚠ line under the prompt says so.
 - **Presets:** **Save preset** keeps the subject, its options, every choice you've fixed and the add-ons. Load one from the **Presets…** dropdown. Random parts stay random.
 
 ### The prompt (right)
 
 - Click any coloured part of the prompt to jump to the choice that made it.
 - **Seed:** the same seed with the same choices gives the same prompt.
-- **Wildcard form:** parts you left on Random stay as `__list__` names, so Dynamic Prompts (or a similar extension) varies them on every image.
+- **Wildcard form:** parts you left on Random stay as `__list__` names, so Dynamic Prompts (or a similar extension) varies them on every image. A group keeps its rolled scene when your choices need it (who goes where, the mood), with each person you built in their place. The pronoun check can't hold in this form, because Dynamic Prompts picks the add-on lines itself.
 - **🎲 New roll** rolls again. **🔒 Lock all** keeps everything as it is. **🔓 Unlock all** sets everything back to Random.
 - **Copy**, **Save…**, **→ UberPrompt** and **Make variations…**, all described below.
 - **↶ Undo** and **↷ Redo** (Ctrl+Z / Ctrl+Y).
+
+### "?" tips
+
+Most controls have a small **?** beside them. Click it to see what the control does; click anywhere else or press Esc to close it.
 
 ## 3. Saving prompts
 

@@ -276,20 +276,27 @@ def main():
         if not m:
             continue
         rest = m.group(2)
+        opts = []
+
+        def strip_opts(rest):
+            changed = True
+            while changed:
+                changed = False
+                for o in OPT:
+                    if rest.endswith("_" + o):
+                        opts.append(o)
+                        rest = rest[: -len(o) - 1]
+                        changed = True
+            return rest
+
+        # Options can come after the age too (..._w_clothes_short_age25_34_named).
+        rest = strip_opts(rest)
         age = None
         am = re.search(r"_age(\d+)_(\d+)$", rest)
         if am:
             age = f"{am.group(1)}-{am.group(2)}"
             rest = rest[: am.start()]
-        opts = []
-        changed = True
-        while changed:
-            changed = False
-            for o in OPT:
-                if rest.endswith("_" + o):
-                    opts.append(o)
-                    rest = rest[: -len(o) - 1]
-                    changed = True
+        rest = strip_opts(rest)
         makers.append({"n": nm, "kind": rest, "o": sorted(opts), "age": age, "a": 1 if nm in adult else 0})
     dump("makers.json", makers)
     log(f"makers: {len(makers)}")

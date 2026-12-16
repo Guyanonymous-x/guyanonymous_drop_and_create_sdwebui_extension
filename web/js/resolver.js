@@ -45,6 +45,38 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
     return out;
   }
 
+  /* The lines a roll may pick: the allowed ones that pass ctx.filter (group order, mood, pronouns).
+     If the filter leaves nothing, the filter is dropped rather than leaving the slot empty. */
+  function pickable(d, idxs, ctx, slot) {
+    if (!ctx.filter) return idxs;
+    const ok = idxs.filter(i => ctx.filter(slot.list, d.lines[i], slot));
+    if (ok.length) return ok;
+    ctx.relaxed = true;
+    return idxs;
+  }
+
+  /* The plain words written in a line itself (not in the lists it calls). */
+  function literal(parts) {
+    let s = "";
+    for (const p of parts) {
+      if (typeof p === "string") s += p + " ";
+      else if (p && p.v) s += literal(p.v) + " ";
+    }
+    return s;
+  }
+
+  /* Pronouns: "f" (she/her), "m" (he/him) or null (none, or both). */
+  const SHE = /\b(she|her|hers|herself)\b/i, HE = /\b(he|him|his|himself)\b/i;
+  function pronOf(text) {
+    const f = SHE.test(text), m = HE.test(text);
+    return f && !m ? "f" : m && !f ? "m" : null;
+  }
+  /* The first pronoun in this text that doesn't fit, or null. want: "f", "m" or "n" (neither she nor he). */
+  function pronClash(text, want) {
+    const m = want === "f" ? HE.exec(text) : want === "m" ? SHE.exec(text) : want === "n" ? (SHE.exec(text) || HE.exec(text)) : null;
+    return m ? m[0] : null;
+  }
+
   function weighted(d, idxs, r) {
     let total = 0; for (const i of idxs) total += d.lines[i].c;
     let x = r * total;
@@ -65,7 +97,8 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
     if (d.a && !ctx.adult) { node.blocked = true; return node; }
     const idxs = allowed(d, ctx.adult);
     if (!idxs.length) { node.blocked = true; return node; }
-    const idx = (slot.pick != null && idxs.includes(slot.pick)) ? slot.pick : weighted(d, idxs, r);
+    // A line the user picked is kept even if a filter would skip it; the app warns instead.
+    const idx = (slot.pick != null && idxs.includes(slot.pick)) ? slot.pick : weighted(d, pickable(d, idxs, ctx, slot), r);
     slot.used = idx;
     const line = d.lines[idx];
     const kids = kidsFor(slot, idx);
@@ -76,7 +109,10 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
         if (typeof p === "string") sink.push(p);
         else if (p.r) {
           const kid = kids[k++];
-          if (depth >= ctx.maxDepth) sink.push(`__${p.r}__`);
+          // ctx.swap can put another list in this place (a person built in the group builder).
+          const want = (ctx.swap && ctx.swap(p.r, ctx)) || p.r;
+          if (kid.list !== want) { kid.list = want; kid.pick = null; kid.used = null; kid.kids = {}; }
+          if (depth >= ctx.maxDepth) sink.push(`__${kid.list}__`);
           else sink.push(await resolve(kid, ctx, depth + 1));
         } else if (p.set) {
           const tmp = [];
@@ -98,20 +134,22 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
   }
 
   /* Wildcard form: parts left on Random stay as __name__ so Dynamic Prompts varies them per image. */
-  function wild(slot) {
-    if (slot.pick == null) return `__${slot.list}__`;
+  /* keep(slot): also keep this slot's rolled line though it isn't locked (the group builder keeps its scene). */
+  function wild(slot, keep) {
+    const pick = slot.pick != null ? slot.pick : (keep && slot.used != null && keep(slot) ? slot.used : null);
+    if (pick == null) return `__${slot.list}__`;
     const d = CS.api.cached(slot.list);
-    if (!d || !d.lines[slot.pick]) return `__${slot.list}__`;
-    const kids = kidsFor(slot, slot.pick);
+    if (!d || !d.lines[pick]) return `__${slot.list}__`;
+    const kids = kidsFor(slot, pick);
     let k = 0;
     const out = parts => parts.map(p => {
       if (typeof p === "string") return p;
-      if (p.r) return wild(kids[k++]);
+      if (p.r) return wild(kids[k++], keep);
       if (p.set) return "${" + p.set + "=" + out(p.v) + "}";
       if (p.get) return "${" + p.get + "}";
       return "";
     }).join("");
-    return out(d.lines[slot.pick].p);
+    return out(d.lines[pick].p);
   }
 
   function walkSlots(slot, fn, onlyUsed = true) {
@@ -154,5 +192,7 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
   }
 
   CS.R = { newSlot, resolve, wild, walkSlots, setPick, serialize, deserialize, relink, refsIn, kidsFor, textOf, parentOf, sidMap,
-    ctx: (seed, adult, env = {}) => ({ rng: CS.rng(seed), adult, env, usedVars: new Set(), maxDepth: 40 }) };
+    literal, pronOf, pronClash,
+    /* opts: { filter(list, line, slot) -> bool, swap(refName, ctx) -> list name or null } */
+    ctx: (seed, adult, env = {}, opts = {}) => Object.assign({ rng: CS.rng(seed), adult, env, usedVars: new Set(), maxDepth: 40 }, opts) };
 })(window.CS);

@@ -71,6 +71,8 @@
     if (C.menu === "person") {
       box.append(el("button", { class: "subj" + (C.subject && C.subject.k === "person" ? " active" : ""), onclick: () => selectSubject({ id: "__person__", k: "person", l: "Build a person", menu: "person" }) },
         el("span", { class: "sl" }, "🧑 Build a person"), el("span", { class: "sp" }, "Sex, age band, length, clothing; then every detail in Detailed mode.")));
+      box.append(el("button", { class: "subj" + (C.subject && C.subject.k === "group" ? " active" : ""), onclick: () => selectSubject({ id: "__group__", k: "group", l: "Build a group", menu: "person" }) },
+        el("span", { class: "sl" }, "👥 Build a group"), el("span", { class: "sp" }, "2 or 3 people, each named first, then described; then mood, place and camera.")));
     }
     let shown = 0;
     for (const g of groups) {
@@ -143,6 +145,7 @@
     const s = C.subject, o = C.opts;
     if (!s) return null;
     if (s.k === "person") return CS.P.listName();
+    if (s.k === "group") return CS.G.listName();
     if (s.k !== "f") return s.id;
     if (o.output === "scene" && s.pr) return s.id + "_prompt";
     if (o.named && s.nm) return s.id + "_named";
@@ -165,17 +168,20 @@
       C.opts = { output: s.k === "f" && CS.settings.preferScene && s.pr ? "scene" : "desc", length: "r", vis: false, named: false };
       C.extras = C.extras.filter(x => x.keep);
     }
-    if (s.k !== "person") remember("recent", s, 30);
+    const built = s.k === "person" || s.k === "group";
+    if (!built) remember("recent", s, 30);
     $("#builderEmpty").classList.add("hidden");
     $("#builderBody").classList.remove("hidden");
     $$(".subj").forEach(b => b.classList.remove("active"));
     $("#bTitle").textContent = s.l || CS.friendly(s.id);
     $("#bSub").innerHTML = "";
-    $("#bSub").append(s.k === "person" ? "People › makers" : (s.g || ""), s.t ? " · " + s.t : "");
+    $("#bSub").append(s.k === "person" ? "People › makers" : s.k === "group" ? "People › group scenes" : (s.g || ""), s.t ? " · " + s.t : "");
     $("#favBtn").textContent = CS.store.get("favs", []).some(x => x.id === s.id) ? "★" : "☆";
-    $("#favBtn").classList.toggle("hidden", s.k === "person");
+    $("#favBtn").classList.toggle("hidden", built);
     $("#personForm").classList.toggle("hidden", s.k !== "person");
+    $("#groupForm").classList.toggle("hidden", s.k !== "group");
     if (s.k === "person") await CS.P.render($("#personForm"), () => { resetRoot(); roll(true); snapshot(); });
+    if (s.k === "group") await CS.G.render($("#groupForm"), groupChanged);
     renderOpts();
     resetRoot();
     await roll(true);
@@ -187,15 +193,20 @@
     C.root = name ? CS.R.newSlot(name) : null;
     if (C.root) C.root.open = true;
   }
+  // Changing a person keeps any scene you locked; changing how many people starts the scene again.
+  function groupChanged() {
+    if (!C.root || C.root.list !== rootList()) resetRoot();
+    roll(true); snapshot();
+  }
 
-  function segCtl(label, value, items, onPick, title) {
-    const seg = el("div", { class: "seg", title: title || "" });
+  function segCtl(label, value, items, onPick, tip) {
+    const seg = el("div", { class: "seg" });
     for (const [v, text, disabled, cls] of items) {
       const b = el("button", { class: (v === value ? "on " : "") + (cls || ""), disabled: !!disabled }, text);
       b.onclick = () => onPick(v);
       seg.append(b);
     }
-    return el("div", { class: "opt" }, el("label", {}, label), seg);
+    return el("div", { class: "opt" }, el("label", {}, label, CS.tip(tip)), seg);
   }
 
   function renderOpts() {
@@ -206,17 +217,52 @@
     row.classList.remove("hidden");
     const change = fn => v => { fn(v); renderOpts(); resetRoot(); roll(true); snapshot(); };
     if (s.pr) row.append(segCtl("Output", o.output, [["desc", "Description"], ["scene", "Full scene"]], change(v => o.output = v),
-      "Description: just the subject. Full scene: a whole picture prompt built around it."));
+      "Description: just the subject. Full scene: a whole picture prompt built around it, from the subject's own _prompt list."));
     if (o.output === "desc") {
       row.append(segCtl("Length", o.length, [["r", "Random"], ["s", "Short", !s.len.includes("s")], ["m", "Medium", !s.len.includes("m")], ["l", "Long", !s.len.includes("l")]],
-        change(v => o.length = v)));
+        change(v => o.length = v), "How long the description is. Only the lengths this subject has can be picked; Random picks among them the way the list does."));
       if (s.vis) row.append(segCtl("Look only", o.vis ? "y" : "n", [["n", "Off"], ["y", "On"]], change(v => { o.vis = v === "y"; if (o.vis) o.named = false; }),
         "Describe only how it looks, the fullest way (the list's _vis_ version)."));
-      if (s.nm) row.append(segCtl("Named", o.named ? "y" : "n", [["n", "Off"], ["y", "On"]], change(v => { o.named = v === "y"; if (o.named) o.vis = false; })));
+      if (s.nm) row.append(segCtl("Named", o.named ? "y" : "n", [["n", "Off"], ["y", "On"]], change(v => { o.named = v === "y"; if (o.named) o.vis = false; }),
+        "Uses the subject's _named list instead of the plain one."));
     }
   }
 
   /* ---------------- rolling ---------------- */
+
+  /* Which pronouns the add-ons must fit: "f" (she/her), "m" (he/him), "n" (neither) or null (no check).
+     A built person uses the pronouns the release uses for that kind; a group has more than one person,
+     so a lone "she" or "he" would be unclear; any other subject is read from its finished text. */
+  function pronWant(text) {
+    const s = C.subject;
+    if (!s) return null;
+    if (s.k === "group") return "n";
+    if (s.k === "person" && CS.P.PRON[CS.P.state().kind]) return CS.P.PRON[CS.P.state().kind];
+    return CS.R.pronOf(text);
+  }
+  const PRON_WHO = { f: "the subject is “she”", m: "the subject is “he”", n: "the lists use “they” for this person" };
+
+  /* One roll: the subject, then each add-on. Add-on lines whose she/he doesn't fit are skipped. */
+  async function build(seed) {
+    const ctx = CS.R.ctx(seed, CS.adult, {}, C.subject && C.subject.k === "group" ? CS.G.ctxOpts() : {});
+    const node = await CS.R.resolve(C.root, ctx);
+    const warnings = [...(ctx.warnings || [])];
+    const want = pronWant(node.text);
+    const filter = want ? (list, line) => !CS.R.pronClash(CS.R.literal(line.p), want) : null;
+    const xnodes = [];
+    for (const x of C.extras) {
+      const xctx = CS.R.ctx(seed ^ 0x9e3779b9 ^ xnodes.length, CS.adult, { content: node.text.trim() }, filter ? { filter } : {});
+      const xn = await CS.R.resolve(x.slot, xctx);
+      xn.wraps = xctx.usedVars.has("content");
+      const own = xn.wraps ? xn.text.split(node.text.trim()).join(" ") : xn.text;
+      const bad = want && CS.R.pronClash(own, want);
+      if (bad) warnings.push(`The ${CS.friendly(x.slot.list)} add-on says “${bad}”, but ${C.subject.k === "group" ? "there is more than one person" : PRON_WHO[want]}. ` +
+        "Roll again, or pick another line for it in its tree.");
+      xnodes.push(xn);
+    }
+    return { node, xnodes, warnings };
+  }
+
   let rolling = 0;
   async function roll(newSeed) {
     if (!C.root) { renderPreview(); return; }
@@ -224,17 +270,9 @@
     $("#seedInput").value = C.seed;
     const my = ++rolling;
     try {
-      const ctx = CS.R.ctx(C.seed, CS.adult);
-      const node = await CS.R.resolve(C.root, ctx);
-      const xnodes = [];
-      for (const x of C.extras) {
-        const xctx = CS.R.ctx(C.seed ^ 0x9e3779b9 ^ xnodes.length, CS.adult, { content: node.text.trim() });
-        const xn = await CS.R.resolve(x.slot, xctx);
-        xn.wraps = xctx.usedVars.has("content");
-        xnodes.push(xn);
-      }
+      const { node, xnodes, warnings } = await build(C.seed);
       if (my !== rolling) return;
-      C.node = node; C.xnodes = xnodes;
+      C.node = node; C.xnodes = xnodes; C.warnings = warnings;
       composeText();
       renderPreview();
       renderTree();
@@ -253,7 +291,7 @@
     C.text = tidy(pieces.filter(p => p && p.trim()).join(" "));
     // wildcard form
     const wp = [];
-    const mainWild = CS.R.wild(C.root);
+    const mainWild = CS.R.wild(C.root, C.subject && C.subject.k === "group" ? CS.G.keep : null);
     if (!wraps) wp.push(mainWild);
     C.extras.forEach((x, i) => {
       if (C.xnodes[i] && C.xnodes[i].wraps) {
@@ -275,6 +313,8 @@
   function renderPreview() {
     const pv = $("#preview");
     const wildOn = $("#wildForm").checked;
+    const warn = $("#warnBox"), ws = C.node ? (C.warnings || []) : [];
+    warn.innerHTML = ""; ws.forEach(t => warn.append(el("div", {}, "⚠ " + t))); warn.classList.toggle("hidden", !ws.length);
     if (!C.node) { pv.innerHTML = "<span class='muted'>Your prompt appears here.</span>"; $("#tokenMeter").textContent = ""; return; }
     if (wildOn) {
       pv.textContent = C.wildText;
@@ -410,6 +450,7 @@
     return {
       subject: C.subject, opts: C.opts, seed: C.seed,
       person: C.subject && C.subject.k === "person" ? CS.P.state() : undefined,
+      group: C.subject && C.subject.k === "group" ? CS.G.state() : undefined,
       root: C.root ? CS.R.serialize(C.root) : null,
       extras: C.extras.map(x => ({ addon: x.addon, keep: !!x.keep, slot: CS.R.serialize(x.slot) })),
     };
@@ -427,6 +468,7 @@
     if (r.subject.a && !CS.adult) { CS.toast("That one needs “I'm 19+” switched on."); return; }
     C.subject = r.subject; C.opts = r.opts; C.seed = r.seed;
     if (r.subject.k === "person") { CS.P.setState(r.person); await CS.P.render($("#personForm"), () => { resetRoot(); roll(true); snapshot(); }); }
+    if (r.subject.k === "group") CS.G.setState(r.group);
     await selectSubject(r.subject, true).catch(() => {});
     C.opts = r.opts; renderOpts();
     C.root = r.root ? CS.R.deserialize(r.root) : null;
@@ -511,13 +553,7 @@
     const keepSeed = C.seed;
     for (let i = 0; i < Math.min(n, 500); i++) {
       C.seed = CS.newSeed();
-      const ctx = CS.R.ctx(C.seed, CS.adult);
-      const node = await CS.R.resolve(C.root, ctx);
-      const xn = [];
-      for (const x of C.extras) {
-        const xc = CS.R.ctx(C.seed ^ 0x9e3779b9 ^ xn.length, CS.adult, { content: node.text.trim() });
-        const r = await CS.R.resolve(x.slot, xc); r.wraps = xc.usedVars.has("content"); xn.push(r);
-      }
+      const { node, xnodes: xn } = await build(C.seed);
       const wraps = xn.some(x => x.wraps);
       out.push(tidy([wraps ? "" : node.text, ...xn.map(x => x.text)].filter(Boolean).join(" ")));
       recs.push(recipe());
@@ -617,6 +653,7 @@
       $("#builderBody").classList.add("hidden"); $("#builderEmpty").classList.remove("hidden"); renderPreview();
     } else if (C.subject) {
       if (C.subject.k === "person") await CS.P.render($("#personForm"), () => { resetRoot(); roll(true); snapshot(); });
+      if (C.subject.k === "group") await CS.G.render($("#groupForm"), groupChanged);
       await roll(false);
     }
   };

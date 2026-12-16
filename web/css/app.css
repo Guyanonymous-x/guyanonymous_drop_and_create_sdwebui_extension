@@ -120,6 +120,23 @@ body.resizing iframe { pointer-events: none; }
 .person { margin: 6px 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .person .opts { margin: 0; }
 .person .warn { color: var(--warn); font-size: 12px; margin-top: 6px; }
+.person + .person { margin-top: 8px; }
+.grp { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 8px 0; border-top: 1px solid var(--line); }
+.grp:first-of-type { border-top: none; }
+.gnum { font-weight: 700; min-width: 74px; align-self: center; }
+.person .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+/* "?" tips */
+.tipq { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 16px; box-sizing: border-box; width: 16px; min-width: 16px; height: 16px; align-self: center; padding: 0; margin-left: 5px;
+  border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--muted);
+  font-size: 10px; font-weight: 700; line-height: 1; text-transform: none; letter-spacing: 0; vertical-align: middle; cursor: help; }
+.tipq:hover, .tipq:focus-visible { color: var(--accent); border-color: var(--accent); }
+.tippop { position: fixed; z-index: 1000; max-width: 320px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); color: var(--text); font-size: 12.5px; line-height: 1.45; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.tipslot { display: inline-flex; align-items: center; }
+.tipslot .tipq { margin-left: 0; }
+.warnbox { margin-top: 6px; padding: 6px 10px; border: 1px solid var(--warn); border-radius: 8px; color: var(--warn); font-size: 12.5px; }
+.warnbox div + div { margin-top: 3px; }
 
 .tree { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 6px; }
 .slot { margin-left: 14px; border-left: 2px solid var(--line); padding-left: 8px; }
@@ -154,6 +171,7 @@ body.resizing iframe { pointer-events: none; }
 .actions.wrap { align-items: center; }
 .actions button { flex: 1 1 auto; justify-content: center; }
 .uberhead .actions button, .uberout .actions button { flex: 0 0 auto; }
+.actions button.tipq { flex: 0 0 16px; }
 .undo { display: flex; gap: 6px; }
 
 /* Picker popover */

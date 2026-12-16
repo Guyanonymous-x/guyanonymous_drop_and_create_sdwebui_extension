@@ -113,6 +113,7 @@
     CS.initCreate();
     CS.initUber();
     CS.initSaved();
+    CS.tips.scan();
     if (CS.inForge) window.addEventListener("message", e => {
       if (e.origin === location.origin && e.data && e.data.type === "drop-and-create-sent") CS.toast(e.data.ok ? "Sent to Forge" : (e.data.msg || "Forge didn't take it"), 4000);
     });
