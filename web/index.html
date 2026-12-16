@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreateSomething · Guyanonymous' Wildcards 2027</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">✦</span> CreateSomething <span id="appVersion"></span> <span class="sub" id="releaseTag"></span></div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-page="create" role="tab">Create</button>
+    <button class="tab" data-page="uber" role="tab">UberPrompt <span class="pill" id="uberCount"></span></button>
+    <button class="tab" data-page="saved" role="tab">Saved &amp; history</button>
+    <button class="tab" data-page="settings" role="tab">Settings</button>
+  </nav>
+  <div class="topright">
+    <label class="gate" title="Shows 19+ content while on. Always off when the app starts."><input type="checkbox" id="adultToggle" autocomplete="off"> I'm 19+</label>
+    <button class="icon" id="themeBtn" title="Light / dark">◐</button>
+    <button class="icon" id="helpBtn" title="Keyboard shortcuts">?</button>
+  </div>
+</header>
+
+<main>
+  <!-- CREATE -->
+  <section class="page active" id="page-create">
+    <aside class="sidebar">
+      <div class="searchbox">
+        <input id="globalSearch" type="search" placeholder="Search everything… (e.g. yurt, Kawasaki, nun)" autocomplete="off">
+        <div class="searchresults hidden" id="searchResults"></div>
+      </div>
+      <div class="sidehead">What do you want to create?</div>
+      <ul class="menus" id="menuList"></ul>
+      <div class="sidehead">More</div>
+      <ul class="menus">
+        <li><button class="menu" data-special="favs"><span class="mi">★</span><span class="ml">Favourites</span><span class="mc" id="favCount"></span></button></li>
+        <li><button class="menu" data-special="recent"><span class="mi">🕘</span><span class="ml">Recent subjects</span></button></li>
+        <li><button class="menu" data-special="browse"><span class="mi">🗂️</span><span class="ml">Browse all lists</span></button></li>
+      </ul>
+    </aside>
+
+    <div class="subjects" id="subjectsPane">
+      <div class="panehead">
+        <div class="panetitle" id="subjTitle">Pick a menu</div>
+        <div class="paneblurb" id="subjBlurb"></div>
+        <div class="row">
+          <select id="groupSelect" title="Folder"></select>
+          <input id="subjFilter" type="search" placeholder="Filter…" autocomplete="off">
+        </div>
+      </div>
+      <div class="subjlist" id="subjList"></div>
+    </div>
+
+    <div class="builder" id="builder">
+      <div class="empty" id="builderEmpty">
+        <h2>Pick something to create</h2>
+        <p>Choose a menu on the left, then a subject. Everything starts as <b>Random</b>; change only what you care about.</p>
+        <p class="muted">Tip: the search box finds subjects in every menu.</p>
+      </div>
+      <div class="hidden" id="builderBody">
+        <div class="bhead">
+          <div>
+            <div class="btitle"><button class="star" id="favBtn" title="Favourite">☆</button><span id="bTitle"></span></div>
+            <div class="bsub" id="bSub"></div>
+          </div>
+          <div class="bheadr">
+            <select id="presetSelect" title="Presets"><option value="">Presets…</option></select>
+            <button class="ghost" id="savePresetBtn" title="Save these choices as a preset">Save preset</button>
+          </div>
+        </div>
+
+        <div class="opts" id="optsRow"></div>
+        <div class="person hidden" id="personForm"></div>
+
+        <div class="modebar">
+          <div class="seg" id="modeSeg">
+            <button data-mode="quick" class="on" title="Only the essentials">Quick</button>
+            <button data-mode="detailed" title="Every choice, as deep as you like">Detailed</button>
+          </div>
+          <span class="muted small" id="modeHint">Quick: everything inside is Random. Switch to Detailed to choose parts.</span>
+        </div>
+
+        <div class="tree hidden" id="slotTree"></div>
+
+        <div class="extras">
+          <div class="extrashead">Add to the prompt
+            <button class="ghost small" data-addon="style">+ Art style</button>
+            <button class="ghost small" data-addon="camera">+ Camera, lens &amp; light</button>
+            <button class="ghost small" data-addon="setting">+ Weather &amp; setting</button>
+            <button class="ghost small" data-addon="action">+ Action &amp; pose</button>
+          </div>
+          <div id="extraList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result" id="resultPane">
+      <div class="resulthead">
+        <span>Prompt</span>
+        <span class="muted small" id="tokenMeter"></span>
+      </div>
+      <div class="preview" id="preview" tabindex="0"><span class="muted">Your prompt appears here.</span></div>
+      <div class="seedrow">
+        <label class="small">Seed <input id="seedInput" type="number" min="0" max="4294967295"></label>
+        <label class="small"><input type="checkbox" id="wildForm"> Wildcard form</label>
+        <span class="muted small" id="wildHint" title="Keeps __list__ names for the parts left on Random, so Dynamic Prompts varies them on every image.">ⓘ</span>
+      </div>
+      <div class="actions">
+        <button class="primary" id="rollBtn" title="New roll (Ctrl+Enter)">🎲 New roll</button>
+        <button id="lockAllBtn" title="Keep everything as it is now">🔒 Lock all</button>
+        <button id="unlockAllBtn" title="Set everything back to Random">🔓 Unlock all</button>
+      </div>
+      <div class="actions">
+        <button id="copyBtn" title="Copy (Ctrl+Shift+C)">Copy</button>
+        <button id="saveBtn">Save…</button>
+        <button id="uberBtn">→ UberPrompt</button>
+        <button id="batchBtn">Make variations…</button>
+      </div>
+      <div class="actions forge-only hidden">
+        <button id="forgeBtn" class="forge">Send to Forge…</button>
+      </div>
+      <div class="undo small">
+        <button class="ghost small" id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="ghost small" id="redoBtn" title="Redo (Ctrl+Y)">↷ Redo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- UBER -->
+  <section class="page" id="page-uber">
+    <div class="uberwrap">
+      <div class="uberhead">
+        <h2>UberPrompt</h2>
+        <p class="muted">Each box is one piece of a prompt. Drag boxes (or use ↑ ↓) to try different orders; switch a box off to test without it. The pieces are joined with a single space.</p>
+        <div class="actions wrap">
+          <button id="uberAddText">+ Empty box</button>
+          <button id="uberLoadSaved">+ From a saved file…</button>
+          <label class="button">+ From a .txt file… <input type="file" id="uberFile" accept=".txt,text/plain" hidden></label>
+          <span class="spacer"></span>
+          <select id="uberProjects"><option value="">Saved layouts…</option></select>
+          <button class="ghost" id="uberSaveProject">Save layout</button>
+          <button class="ghost" id="uberClear">Clear all</button>
+        </div>
+      </div>
+      <ol class="boxes" id="uberBoxes"></ol>
+      <div class="uberout">
+        <div class="resulthead"><span>Combined UberPrompt</span><span class="muted small" id="uberMeter"></span></div>
+        <div class="preview" id="uberPreview"></div>
+        <div class="actions wrap">
+          <button id="uberCopy">Copy</button>
+          <button id="uberSave">Save…</button>
+          <button class="forge forge-only hidden" id="uberForge">Send to Forge…</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAVED -->
+  <section class="page" id="page-saved">
+    <div class="savedwrap">
+      <div class="savedcol">
+        <h2>Saved prompt files</h2>
+        <p class="muted small" id="savedDir"></p>
+        <ul class="filelist" id="fileList"></ul>
+      </div>
+      <div class="savedcol wide">
+        <h3 id="fileTitle">Pick a file</h3>
+        <input id="fileFilter" type="search" placeholder="Filter lines…" class="hidden">
+        <ol class="lines" id="fileLines"></ol>
+      </div>
+      <div class="savedcol wide">
+        <h2>Recent prompts</h2>
+        <ol class="lines" id="historyList"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="page" id="page-settings">
+    <div class="settings">
+      <h2>Settings</h2>
+      <div class="set"><label>Theme</label><select id="setTheme"><option value="auto">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+      <div class="set"><label>Dropdown order</label><select id="setSort"><option value="az">A–Z</option><option value="common">Most common first</option><option value="orig">Original order</option><option value="group">Grouped</option></select></div>
+      <div class="set"><label>Show how common each option is</label><input type="checkbox" id="setCounts"></div>
+      <div class="set"><label>Save the choices with each saved prompt (a .recipes.jsonl file beside it)</label><input type="checkbox" id="setRecipes"></div>
+      <div class="set"><label>Start in</label><select id="setMode"><option value="quick">Quick mode</option><option value="detailed">Detailed mode</option></select></div>
+      <div class="set"><label>Panel sizes <span class="muted small">(drag the bars between panels; double-click a bar to even them out)</span></label><button id="resetLayout">Make all equal again</button></div>
+      <div class="set"><label>19+ content</label><span id="setAdultState" class="muted"></span></div>
+      <h3>Wildcards</h3>
+      <div class="set"><label>CreateSomething version <span class="muted small">(matches the Wildcards 2027 release it is made for)</span></label><span id="setAppVersion"></span></div>
+      <div class="set"><label>Release in use</label><span id="setRelease"></span></div>
+      <div class="set"><label>Lists folder</label><code id="setSource"></code></div>
+      <div class="set"><label>Saved prompts folder</label><code id="setSaved"></code></div>
+      <div class="set"><button id="checkRelease">Check for a newer release</button><span class="muted small" id="releaseResult"></span></div>
+      <div class="set"><button id="rebuildIndex">Rebuild the index</button><span class="muted small">Do this after unzipping a new release into the lists folder (about a minute).</span></div>
+      <h3>About</h3>
+      <p class="muted small">CreateSomething builds prompts from Guyanonymous' Wildcards 2027 lists. It only reads the lists; it never changes them. Options appear once each in the dropdowns; <b>Random</b> keeps each list's own weighting.</p>
+    </div>
+  </section>
+</main>
+
+<div class="toast hidden" id="toast"></div>
+<div class="modal hidden" id="modal"><div class="modalbox" id="modalBox"></div></div>
+<div class="popover hidden" id="picker"></div>
+
+<script src="js/util.js"></script>
+<script src="js/forge.js"></script>
+<script src="js/api.js"></script>
+<script src="js/resolver.js"></script>
+<script src="js/picker.js"></script>
+<script src="js/create.js"></script>
+<script src="js/person.js"></script>
+<script src="js/uber.js"></script>
+<script src="js/saved.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

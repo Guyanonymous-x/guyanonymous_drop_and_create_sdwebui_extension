@@ -1,0 +1,8 @@
+{
+  "wildcardsRelease": "v3.1",
+  "wildcardsDir": "wildcards",
+  "samplesDir": "wildcards_samples",
+  "indexDir": "wildcards_index",
+  "adultGateDefault": false,
+  "adultGateLabel": "I'm 19+"
+}

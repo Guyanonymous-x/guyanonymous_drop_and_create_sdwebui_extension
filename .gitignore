@@ -1,0 +1,21 @@
+# Unzipped copy of Guyanonymous' Wildcards 2027 (rebuild from the release zips; not ours to version)
+/wildcards/
+/wildcards_samples/
+# Generated index built from the wildcards (rebuildable)
+/wildcards_index/
+# OS / editor clutter
+Thumbs.db
+Desktop.ini
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+
+# built and personal files
+/wildcards_index*/
+/saved_prompts/
+
+# first-start downloads
+/runtime/
+/wildcards_download/
+/wildcards_unzipping/
