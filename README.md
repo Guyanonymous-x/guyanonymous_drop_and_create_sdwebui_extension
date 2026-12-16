@@ -4,6 +4,8 @@ The CreateSomething prompt builder as a tab in **Forge Neo**, and other WebUIs o
 
 The extension only reads the lists. It never changes them and adds no sentences of its own.
 
+**Guides:** [Install, step by step](docs/INSTALL.md) · [Using CreateSomething](docs/USER_GUIDE.md)
+
 ## Install
 
 Any one of these:
