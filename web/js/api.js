@@ -31,6 +31,9 @@
     storeGet: kind => get("store", { kind }),
     storePut: (kind, data) => post("store", { kind, data }),
     rebuild: () => post("rebuild", {}),
+    mixFiles: (dir, files) => post("mixfiles", { dir, files }),
+    /* A list made in the app (a person mix); it lives only in this page. */
+    register(name, data) { lists.set(name, data); },
     releaseCheck: () => get("release_check"),
     cached: name => lists.get(name),
     /* Fetch many lists at once; returns when all are in the cache. */

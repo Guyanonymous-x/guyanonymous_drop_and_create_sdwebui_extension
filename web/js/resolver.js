@@ -1,7 +1,8 @@
 /* Drop and Create: fills in lists the way the wildcard extensions do, with choices the user can fix.
 
-A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...] }, open }
+A slot is one call of a list:  { list, pick, only, used, kids: { lineIndex: [slot, ...] }, open }
   pick  null = Random (weighted by how often a line is repeated), or the index of a line
+  only  null = Random from the whole list, or the lines ticked in "Pick several" (Random picks among them)
   used  the line the last roll used (so it can be shown and locked)
   kids  one slot per list called by that line, in order
 */
@@ -9,7 +10,7 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
   const parentOf = new WeakMap();
 
   function newSlot(list, parent) {
-    const s = { list, pick: null, used: null, kids: {}, open: false };
+    const s = { list, pick: null, only: null, used: null, kids: {}, open: false };
     if (parent) parentOf.set(s, parent);
     return s;
   }
@@ -98,7 +99,14 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
     const idxs = allowed(d, ctx.adult);
     if (!idxs.length) { node.blocked = true; return node; }
     // A line the user picked is kept even if a filter would skip it; the app warns instead.
-    const idx = (slot.pick != null && idxs.includes(slot.pick)) ? slot.pick : weighted(d, pickable(d, idxs, ctx, slot), r);
+    // Ticked lines ("Pick several") narrow Random to those lines.
+    let pool = idxs;
+    if (slot.only && slot.only.length) {
+      const o = idxs.filter(i => slot.only.includes(i));
+      if (o.length) pool = o;
+      else (ctx.warnings = ctx.warnings || []).push(`None of the lines ticked for ${CS.friendly(slot.list)} can be used now (19+ is off?), so the whole list was used.`);
+    }
+    const idx = (slot.pick != null && idxs.includes(slot.pick)) ? slot.pick : weighted(d, pickable(d, pool, ctx, slot), r);
     slot.used = idx;
     const line = d.lines[idx];
     const kids = kidsFor(slot, idx);
@@ -133,23 +141,49 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
     return parts.map(p => typeof p === "string" ? p : p.text).join("");
   }
 
+  /* The lines Random may choose from when that isn't the whole list: the ticked ones, or every line of
+     a list made in the app (a person mix). null means the whole list, written as __name__. */
+  function choices(slot, d, adult) {
+    if (!d || d.missing) return null;
+    const ok = i => d.lines[i] && (adult || !d.lines[i].a);
+    if (slot.only && slot.only.length) { const o = slot.only.filter(ok); if (o.length) return o; }
+    if (d.virtual) return d.lines.map((_, i) => i).filter(ok);
+    return null;
+  }
+
   /* Wildcard form: parts left on Random stay as __name__ so Dynamic Prompts varies them per image. */
-  /* keep(slot): also keep this slot's rolled line though it isn't locked (the group builder keeps its scene). */
-  function wild(slot, keep) {
-    const pick = slot.pick != null ? slot.pick : (keep && slot.used != null && keep(slot) ? slot.used : null);
-    if (pick == null) return `__${slot.list}__`;
+  /* keep(slot): also keep this slot's rolled line though it isn't locked (the group builder keeps its scene).
+     mix: how ticked lines are written: { form: "inline" ({a|b|c}, Dynamic Prompts) | "file" (a wildcard file,
+     named by mix.file(slot, alts)) | "fixed" (the line rolled here), adult } */
+  function wild(slot, keep, mix) {
+    let pick = slot.pick != null ? slot.pick : (keep && slot.used != null && keep(slot) ? slot.used : null);
     const d = CS.api.cached(slot.list);
+    if (pick == null) {
+      const many = choices(slot, d, mix ? mix.adult : false);
+      if (!many) return `__${slot.list}__`;
+      const form = (mix && mix.form) || "inline";
+      if (form === "fixed" || many.length === 1) pick = many.length === 1 ? many[0] : (many.includes(slot.used) ? slot.used : many[0]);
+      else {
+        const alts = many.map(i => ({ t: lineWild(slot, d, i, keep, mix).trim(), c: d.lines[i].c || 1 }));
+        if (form === "file" && mix.file) return "__" + mix.file(slot, alts) + "__";
+        const same = alts.every(a => a.c === alts[0].c);
+        return "{" + alts.map(a => (same ? "" : a.c + "::") + a.t).join("|") + "}";
+      }
+    }
     if (!d || !d.lines[pick]) return `__${slot.list}__`;
-    const kids = kidsFor(slot, pick);
+    return lineWild(slot, d, pick, keep, mix);
+  }
+  function lineWild(slot, d, idx, keep, mix) {
+    const kids = kidsFor(slot, idx);
     let k = 0;
     const out = parts => parts.map(p => {
       if (typeof p === "string") return p;
-      if (p.r) return wild(kids[k++], keep);
+      if (p.r) return wild(kids[k++], keep, mix);
       if (p.set) return "${" + p.set + "=" + out(p.v) + "}";
       if (p.get) return "${" + p.get + "}";
       return "";
     }).join("");
-    return out(d.lines[pick].p);
+    return out(d.lines[idx].p);
   }
 
   function walkSlots(slot, fn, onlyUsed = true) {
@@ -161,6 +195,15 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
   /* Setting a choice deep down fixes the lines above it, so the choice is actually used. */
   function setPick(slot, idx) {
     slot.pick = idx;
+    fixParents(slot);
+  }
+  /* Ticking lines deep down fixes the lines above it in the same way. */
+  function setOnly(slot, idxs) {
+    slot.pick = null;
+    slot.only = idxs && idxs.length ? [...idxs].sort((a, b) => a - b) : null;
+    if (slot.only) fixParents(slot);
+  }
+  function fixParents(slot) {
     let p = parentOf.get(slot), child = slot;
     while (p) {
       if (p.pick == null) {
@@ -174,11 +217,13 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
   function serialize(slot) {
     const o = { l: slot.list };
     if (slot.pick != null) o.p = slot.pick;
+    if (slot.only) o.s = slot.only;
+    if (slot.mixName) o.m = slot.mixName;
     if (slot.open) o.o = 1;
     const k = {};
     for (const [key, arr] of Object.entries(slot.kids)) {
       const ser = arr.map(serialize);
-      if (ser.some(x => x.p != null || x.k || x.o)) k[key] = ser;
+      if (ser.some(x => x.p != null || x.s || x.k || x.o)) k[key] = ser;
     }
     if (Object.keys(k).length) o.k = k;
     return o;
@@ -186,12 +231,14 @@ A slot is one call of a list:  { list, pick, used, kids: { lineIndex: [slot, ...
   function deserialize(o, parent) {
     const s = newSlot(o.l, parent);
     if (o.p != null) s.pick = o.p;
+    if (o.s) s.only = o.s;
+    if (o.m) s.mixName = o.m;
     if (o.o) s.open = true;
     for (const [key, arr] of Object.entries(o.k || {})) s.kids[key] = arr.map(x => deserialize(x, s));
     return s;
   }
 
-  CS.R = { newSlot, resolve, wild, walkSlots, setPick, serialize, deserialize, relink, refsIn, kidsFor, textOf, parentOf, sidMap,
+  CS.R = { newSlot, resolve, wild, choices, walkSlots, setPick, setOnly, serialize, deserialize, relink, refsIn, kidsFor, textOf, parentOf, sidMap,
     literal, pronOf, pronClash,
     /* opts: { filter(list, line, slot) -> bool, swap(refName, ctx) -> list name or null } */
     ctx: (seed, adult, env = {}, opts = {}) => Object.assign({ rng: CS.rng(seed), adult, env, usedVars: new Set(), maxDepth: 40 }, opts) };

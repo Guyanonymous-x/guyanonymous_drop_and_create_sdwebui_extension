@@ -237,7 +237,7 @@
     const s = C.subject;
     if (!s) return null;
     if (s.k === "group") return "n";
-    if (s.k === "person" && CS.P.PRON[CS.P.state().kind]) return CS.P.PRON[CS.P.state().kind];
+    if (s.k === "person" && CS.P.pron()) return CS.P.pron();
     return CS.R.pronOf(text);
   }
   const PRON_WHO = { f: "the subject is “she”", m: "the subject is “he”", n: "the lists use “they” for this person" };
@@ -276,6 +276,7 @@
       composeText();
       renderPreview();
       renderTree();
+      writeMixFiles();
       CS.history.add(C.text, recipe());
     } catch (e) {
       CS.toast("Couldn't build it: " + e.message, 4000);
@@ -291,17 +292,59 @@
     C.text = tidy(pieces.filter(p => p && p.trim()).join(" "));
     // wildcard form
     const wp = [];
-    const mainWild = CS.R.wild(C.root, C.subject && C.subject.k === "group" ? CS.G.keep : null);
+    const mix = mixOpts();
+    const mainWild = CS.R.wild(C.root, C.subject && C.subject.k === "group" ? CS.G.keep : null, mix);
     if (!wraps) wp.push(mainWild);
     C.extras.forEach((x, i) => {
       if (C.xnodes[i] && C.xnodes[i].wraps) {
         const lines = x.slot.list + "_lines";
-        wp.push("${content=" + mainWild + "}" + (CS.api.cached(lines) ? `__${lines}__` : CS.R.wild(x.slot)));
-      } else wp.push(CS.R.wild(x.slot));
+        const ticked = x.slot.pick == null && x.slot.only;
+        wp.push("${content=" + mainWild + "}" + (CS.api.cached(lines) && !ticked ? `__${lines}__` : CS.R.wild(x.slot, null, mix)));
+      } else wp.push(CS.R.wild(x.slot, null, mix));
     });
     C.wildText = tidy(wp.join(" "));
   }
   const tidy = t => t.replace(/[ \t]+/g, " ").replace(/\s+([.,;:!?])/g, "$1").trim();
+
+  /* How ticked lines ("Pick several") are written in wildcard form (Settings): inline {a|b|c} for
+     Dynamic Prompts, a wildcard file of their own (__dc_mixes/name__), or the line rolled here. */
+  const MIX_SUB = "dc_mixes";
+  const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "mix";
+  function hash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  /* A wildcard file repeats a line to weight it, as the release does; the repeats are kept as small as they can be. */
+  function fileLines(alts) {
+    let g = 0; for (const a of alts) g = gcd(g, a.c);
+    let cs = alts.map(a => a.c / (g || 1));
+    const sum = cs.reduce((x, y) => x + y, 0);
+    if (sum > 1000) cs = cs.map(c => Math.max(1, Math.round(c * 1000 / sum)));
+    const out = [];
+    alts.forEach((a, i) => { for (let k = 0; k < cs[i]; k++) out.push(a.t.replace(/\s+/g, " ")); });
+    return out;
+  }
+  function mixOpts() {
+    C.mixFiles = [];
+    return {
+      form: CS.settings.mixForm || "inline", adult: CS.adult,
+      file: (slot, alts) => {
+        const lines = fileLines(alts);
+        const d = CS.api.cached(slot.list);
+        const name = slot.mixName ? slug(slot.mixName) : slug(d && d.virtual ? "person_mix" : slot.list) + "_" + hash(lines.join("\n"));
+        C.mixFiles.push({ name, lines });
+        return MIX_SUB + "/" + name;
+      },
+    };
+  }
+  const written = new Map();
+  async function writeMixFiles() {
+    if (!$("#wildForm").checked || (CS.settings.mixForm || "inline") !== "file" || !C.mixFiles || !C.mixFiles.length) return;
+    const files = C.mixFiles.filter(f => written.get(f.name) !== hash(f.lines.join("\n")));
+    if (!files.length) return;
+    try {
+      await CS.api.mixFiles(CS.settings.mixDir || "", files);
+      files.forEach(f => written.set(f.name, hash(f.lines.join("\n"))));
+    } catch (e) { CS.toast("Couldn't write the mix file: " + e.message, 5000); }
+  }
 
   function nodeHTML(node, top) {
     if (typeof node === "string") return CS.esc(node);
@@ -353,24 +396,29 @@
   const slotId = s => { if (!ids.has(s)) ids.set(s, ++idn); return ids.get(s); };
 
   /* ---------------- the choices tree ---------------- */
-  function slotView(slot, isRoot) {
+  function slotView(slot, isRoot, noKids) {
     const d = CS.api.cached(slot.list);
     const wrap = el("div", { class: "slot" + (isRoot ? " root" : ""), "data-slotid": slotId(slot) });
     const idx = slot.pick != null ? slot.pick : slot.used;
     const line = d && idx != null ? d.lines[idx] : null;
-    const hasKids = line && CS.R.refsIn(line.p).length > 0;
+    const hasKids = !noKids && line && CS.R.refsIn(line.p).length > 0;
     const tw = el("button", { class: "tw", title: hasKids ? "Show the parts inside" : "" }, hasKids ? (slot.open ? "▾" : "▸") : "");
     tw.onclick = () => { if (hasKids) { slot.open = !slot.open; renderTree(); } };
     const label = line ? CS.lineText(line.p) : (d && d.missing ? "(missing list)" : "…");
-    const choice = el("button", { class: "choice " + (slot.pick == null ? "random" : "set"), title: label },
-      el("span", { class: "ct" }, label || "(empty)"), el("span", { class: "muted small" }, d ? `${d.u}` : ""));
+    const ticks = slot.pick == null && slot.only && slot.only.length ? slot.only.length : 0;
+    const tag = ticks ? el("span", { class: "mixtag", title: "Random picks only from the lines you ticked" }, slot.mixName ? `★ ${slot.mixName}` : `☑ ${ticks} of ${d ? d.u : "?"}`) : null;
+    const choice = el("button", { class: "choice " + (slot.pick == null ? "random" : "set") + (ticks ? " ticks" : ""), title: label },
+      el("span", { class: "ct" }, label || "(empty)"), tag || el("span", { class: "muted small" }, d ? `${d.u}` : ""));
     choice.onclick = () => CS.picker.open(choice, slot.list, {
-      pick: slot.pick, adult: CS.adult,
-      onPick: async i => { if (i == null) slot.pick = null; else CS.R.setPick(slot, i); slot.open = i != null; await roll(false); snapshot(); },
+      pick: slot.pick, only: slot.only, adult: CS.adult,
+      onPick: async i => { slot.mixName = null; if (i == null) { slot.pick = null; slot.only = null; } else CS.R.setPick(slot, i); slot.open = i != null; await roll(false); snapshot(); },
+      onOnly: async (idxs, mixName) => { CS.R.setOnly(slot, idxs); slot.mixName = mixName || null; await roll(false); snapshot(); },
     });
-    const lk = el("button", { class: "lk", title: slot.pick == null ? "Keep this (lock)" : "Back to Random" }, slot.pick == null ? "🔓" : "🔒");
+    // Locking keeps the rolled line; unlocking goes back to Random (from the ticked lines, if any).
+    const lk = el("button", { class: "lk", title: slot.pick == null ? "Keep this (lock)" : (slot.only ? "Back to Random from the ticked lines" : "Back to Random") }, slot.pick == null ? "🔓" : "🔒");
     lk.onclick = async () => { if (slot.pick == null) { if (slot.used != null) CS.R.setPick(slot, slot.used); } else slot.pick = null; await roll(false); snapshot(); };
-    wrap.append(el("div", { class: "slotrow" }, tw, el("span", { class: "sname", title: slot.list }, CS.friendly(slot.list)), choice, lk));
+    const sname = d && d.label ? d.label : CS.friendly(slot.list);
+    wrap.append(el("div", { class: "slotrow" }, tw, el("span", { class: "sname", title: d && d.virtual ? sname : slot.list }, sname), choice, lk));
     if (hasKids && slot.open) {
       const kids = CS.R.kidsFor(slot, idx);
       kids.forEach(k => wrap.append(slotView(k, false)));
@@ -380,15 +428,17 @@
 
   function renderTree() {
     const t = $("#slotTree");
-    t.classList.toggle("hidden", C.mode !== "detailed" || !C.root);
-    if (C.mode === "detailed" && C.root) { t.innerHTML = ""; t.append(slotView(C.root, true)); }
+    // Quick mode shows only the subject's own top choice (so it can be ticked); Detailed shows the whole tree.
+    t.classList.toggle("hidden", !C.root);
+    t.classList.toggle("quick", C.mode !== "detailed");
+    if (C.root) { t.innerHTML = ""; t.append(slotView(C.root, true, C.mode !== "detailed")); }
     renderExtras();
   }
 
   function setMode(m) {
     C.mode = m;
     $$("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
-    $("#modeHint").textContent = m === "quick" ? "Quick: everything inside is Random. Switch to Detailed to choose parts." : "Detailed: click any choice to change it; ▸ opens the parts inside; 🔓 keeps what the last roll picked.";
+    $("#modeHint").textContent = m === "quick" ? "Quick: everything inside is Random. Click the choice to pick one or tick several; Detailed shows every part." : "Detailed: click any choice to pick one or tick several; ▸ opens the parts inside; 🔓 keeps what the last roll picked.";
     renderTree();
   }
 
@@ -611,7 +661,9 @@
       await roll(false); snapshot();
     };
     $("#seedInput").onchange = async () => { C.seed = (+$("#seedInput").value) >>> 0; await roll(false); snapshot(); };
-    $("#wildForm").onchange = renderPreview;
+    $("#wildForm").onchange = () => { renderPreview(); writeMixFiles(); };
+    CS.C.rewild = () => { if (C.node) { composeText(); renderPreview(); writeMixFiles(); } };
+    CS.mixes.load();
     $("#copyBtn").onclick = () => { if (C.node) { CS.copy(currentText()); CS.history.add(currentText(), recipe(), true); } };
     $("#saveBtn").onclick = () => { if (C.node) CS.saveDialog([currentText()], [recipe()]); };
     $("#uberBtn").onclick = () => { if (C.node) { CS.U.add(currentText(), C.subject.l || C.subject.id); CS.toast("Added to UberPrompt"); } };

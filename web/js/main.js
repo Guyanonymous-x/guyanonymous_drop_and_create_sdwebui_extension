@@ -2,7 +2,7 @@
 (function (CS) {
   const { el, $, $$ } = CS;
 
-  CS.settings = Object.assign({ theme: "auto", sort: "az", counts: true, recipes: false, mode: "quick" }, CS.store.get("settings", {}));
+  CS.settings = Object.assign({ theme: "auto", sort: "az", counts: true, recipes: false, mode: "quick", mixForm: "inline", mixDir: "" }, CS.store.get("settings", {}));
   CS.saveSettings = () => CS.store.set("settings", CS.settings);
 
   /* The 19+ switch sits at the right of the top bar on every page. It stays as set until changed,
@@ -93,6 +93,17 @@
     $("#setCounts").checked = CS.settings.counts; $("#setCounts").onchange = e => { CS.settings.counts = e.target.checked; CS.saveSettings(); };
     $("#setRecipes").checked = CS.settings.recipes; $("#setRecipes").onchange = e => { CS.settings.recipes = e.target.checked; CS.saveSettings(); };
     $("#setMode").value = CS.settings.mode; $("#setMode").onchange = e => { CS.settings.mode = e.target.value; CS.saveSettings(); };
+    // Ticked lines ("Pick several") in wildcard form, and where their wildcard files go.
+    const mixDirShow = async () => {
+      $(".mixdirset").classList.toggle("dim", CS.settings.mixForm !== "file");
+      try { const r = await CS.api.get("mixfolder", { dir: CS.settings.mixDir || "" }); $("#setMixDirOut").textContent = "Files go in " + r.folder; }
+      catch (e) { $("#setMixDirOut").textContent = e.message; }
+    };
+    $("#setMixForm").value = CS.settings.mixForm; $("#setMixForm").onchange = e => { CS.settings.mixForm = e.target.value; CS.saveSettings(); mixDirShow(); CS.C.rewild(); };
+    $("#setMixDir").value = CS.settings.mixDir || "";
+    $("#setMixDir").onchange = e => { CS.settings.mixDir = e.target.value.trim(); CS.saveSettings(); mixDirShow(); CS.C.rewild(); };
+    (info.mix_dirs || []).forEach(d => $("#mixDirList").append(el("option", { value: d })));
+    mixDirShow();
     adultState();
     $("#checkRelease").onclick = async () => {
       $("#releaseResult").textContent = "Checking GitHub…";

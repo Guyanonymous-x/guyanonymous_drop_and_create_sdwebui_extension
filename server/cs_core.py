@@ -1,22 +1,28 @@
 """Drop and Create core: reads the wildcards index and lists, and saves prompts.
 
 Used by serve.py (standalone app) and by the Forge Neo extension, so both answer the same API.
-Never writes to the wildcards folder. Writes only inside the saved-prompts folder.
+Never changes the lists. Writes inside the saved-prompts folder, and mix files ("Pick several" in
+wildcard form) only in a dc_mixes folder inside the folder the user chose for them.
 """
 import json, os, re, subprocess, sys, threading, time, urllib.request
 from collections import Counter, OrderedDict
 
 VAR_RX = re.compile(r"\$\{(\w+)(=([^{}]*))?\}")
 SAFE_FILE = re.compile(r"^[A-Za-z0-9 _\-.()]+$")
+MIX_NAME = re.compile(r"[a-z0-9_]{1,80}")
+STORES = ("presets", "uber", "history", "mixes")
 # Drop and Create's version is the Wildcards 2027 release it is made for.
 # Change both together when moving to a new release.
 APP_VERSION = "v3.1.1"
+MIX_SUB = "dc_mixes"
 RELEASE_API ="https://api.github.com/repos/Guyanonymous-x/guyanonymous_wildcards_2027/releases/latest"
 
 
 class Library:
-    def __init__(self, root, wildcards_dir=None, index_dir=None, saved_dir=None, taxonomy=None, builder=None):
+    def __init__(self, root, wildcards_dir=None, index_dir=None, saved_dir=None, taxonomy=None, builder=None, mix_dirs=None):
         self.root = root
+        # Wildcard folders the WebUI's wildcard extensions read, offered as places for mix files.
+        self.mix_dirs = [d for d in (mix_dirs or []) if d and os.path.isdir(d)]
         self.wildcards = wildcards_dir or os.path.join(root, "wildcards")
         self.index = index_dir or os.path.join(root, "wildcards_index")
         self.saved = saved_dir or os.path.join(root, "saved_prompts")
@@ -225,7 +231,7 @@ class Library:
         return {"file": fn, "added": len(lines)}
 
     def store_get(self, kind):
-        if kind not in ("presets", "uber", "history"):
+        if kind not in STORES:
             raise ValueError("Unknown store")
         p = os.path.join(self.saved, f"_{kind}.json")
         if not os.path.exists(p):
@@ -233,7 +239,7 @@ class Library:
         return json.load(open(p, encoding="utf-8"))
 
     def store_put(self, kind, data):
-        if kind not in ("presets", "uber", "history"):
+        if kind not in STORES:
             raise ValueError("Unknown store")
         os.makedirs(self.saved, exist_ok=True)
         p = os.path.join(self.saved, f"_{kind}.json")
@@ -242,6 +248,37 @@ class Library:
             json.dump(data, f, ensure_ascii=False, indent=1)
         os.replace(tmp, p)
         return {"ok": True}
+
+    def mix_folder(self, folder):
+        """Where mix files go: <folder>/dc_mixes, or <saved prompts>/wildcard_mixes/dc_mixes if no folder is set."""
+        folder = (folder or "").strip().strip('"')
+        if folder:
+            folder = os.path.abspath(os.path.expanduser(folder))
+            if not os.path.isdir(folder):
+                raise ValueError("That folder doesn't exist: " + folder)
+        else:
+            folder = os.path.join(self.saved, "wildcard_mixes")
+        return os.path.join(folder, MIX_SUB)
+
+    def write_mix_files(self, folder, files):
+        out = self.mix_folder(folder)
+        os.makedirs(out, exist_ok=True)
+        n = 0
+        for f in (files or [])[:50]:
+            name = str(f.get("name", ""))
+            if not MIX_NAME.fullmatch(name):
+                raise ValueError("Bad mix name: " + name[:80])
+            lines = [" ".join(str(l).split()) for l in (f.get("lines") or [])[:5000]]
+            lines = [l for l in lines if l]
+            if not lines:
+                continue
+            p = os.path.join(out, name + ".txt")
+            tmp = p + ".tmp"
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(lines) + "\n")
+            os.replace(tmp, p)
+            n += 1
+        return {"folder": out, "written": n}
 
     def release_check(self):
         req = urllib.request.Request(RELEASE_API, headers={"User-Agent": "Guyanonymous-Drop-and-Create", "Accept": "application/vnd.github+json"})
@@ -255,7 +292,8 @@ class Library:
         try:
             if path == "meta":
                 return 200, {"ready": self.index_ok(), "meta": self.meta if self.loaded else None,
-                             "saved_dir": self.saved, "wildcards_dir": self.wildcards, "app_version": APP_VERSION}
+                             "saved_dir": self.saved, "wildcards_dir": self.wildcards, "app_version": APP_VERSION,
+                             "mix_dirs": self.mix_dirs, "mix_default": self.mix_folder("")}
             self.ensure()
             if path == "subjects":
                 mid = query.get("menu", "")
@@ -288,6 +326,11 @@ class Library:
                 if method == "POST":
                     return 200, self.store_put((body or {}).get("kind", ""), (body or {}).get("data", {}))
                 return 200, self.store_get(query.get("kind", ""))
+            if path == "mixfiles" and method == "POST":
+                b = body or {}
+                return 200, self.write_mix_files(b.get("dir", ""), b.get("files", []))
+            if path == "mixfolder":
+                return 200, {"folder": self.mix_folder(query.get("dir", ""))}
             if path == "rebuild" and method == "POST":
                 self.rebuild()
                 return 200, {"ok": True, "meta": self.meta}

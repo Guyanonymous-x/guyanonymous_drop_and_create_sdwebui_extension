@@ -14,7 +14,8 @@
   const CLOTH = [["body", "Body only"], ["w_clothes", "With clothes"], ["topless", "Topless", 1], ["bottomless", "Bottomless", 1], ["nude", "Nude", 1]];
   const LEN = [["full", "Full"], ["short", "Short"], ["medium", "Medium"], ["long", "Long"]];
   let makers = null, byKey = new Map();
-  let st = { kind: "woman", age: "", len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false };
+  // kinds / ages: several ticked at once (null = just kind / age). Each roll then picks one of the makers they give.
+  let st = { kind: "woman", kinds: null, age: "", ages: null, len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false };
 
   function optsOf(s) {
     const o = [];
@@ -28,18 +29,29 @@
   }
   const key = (kind, o, age) => kind + "|" + o.join(",") + "|" + (age || "");
   const find = s => byKey.get(key(s.kind, optsOf(s), s.age));
-  const exists = s => !!find(s) && (CS.adult || !find(s).a);
+  const kindsOf = s => s.kinds && s.kinds.length ? s.kinds : [s.kind];
+  const agesOf = s => s.ages && s.ages.length ? s.ages : [s.age];
+  /* Every maker the choices give (several kinds x several age bands); combinations that don't exist are left out. */
+  function combos(s) {
+    const o = optsOf(s), out = [];
+    for (const k of kindsOf(s)) for (const a of agesOf(s)) {
+      const m = byKey.get(key(k, o, a));
+      if (m && (CS.adult || !m.a)) out.push(m);
+    }
+    return out;
+  }
+  const exists = s => combos(s).length > 0;
 
   /* If the current mix doesn't exist, move to the nearest one that does. */
   function repair() {
     if (exists(st)) return;
     const tries = [
-      s => s.age = "", s => s.traits = false, s => s.named = false, s => s.unlinked = false, s => s.apparent = false,
+      s => { s.age = ""; s.ages = null; }, s => s.traits = false, s => s.named = false, s => s.unlinked = false, s => s.apparent = false,
       s => s.cloth = "body", s => s.len = "full", s => s.len = "short",
     ];
     let s = Object.assign({}, st);
     for (const t of tries) { t(s); if (exists(s)) { st = s; return; } }
-    st = { kind: st.kind, age: "", len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false };
+    st = { kind: st.kind, kinds: null, age: "", ages: null, len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false };
     if (!exists(st)) st.kind = "woman";
   }
 
@@ -50,7 +62,8 @@
   }
 
   function ages(kind) {
-    const s = new Set(makers.filter(m => m.kind === kind && m.age).map(m => m.age));
+    const ks = Array.isArray(kind) ? kind : [kind];
+    const s = new Set(makers.filter(m => ks.includes(m.kind) && m.age).map(m => m.age));
     return [...s].sort((a, b) => parseInt(a) - parseInt(b) || parseInt(a.split("-")[1]) - parseInt(b.split("-")[1]));
   }
 
@@ -60,18 +73,32 @@
     box.innerHTML = "";
     const row = el("div", { class: "opts" });
     const changed = () => { repair(); render(box, onChange); onChange(); };
-    const sel = (label, value, items, on, tip) => {
+    const kinds = KINDS.filter(([k]) => makers.some(m => m.kind === k));
+    const aname = a => a ? a.replace("-", "–") + " years" : "Any age";
+    /* A dropdown that can also take several: "Several…" opens a tick list. */
+    const multi = (label, tip, value, many, items, setOne, setMany, title) => {
       const s = el("select", {});
+      if (many) s.append(el("option", { value: "__many" }, `${many.length} ticked: ${many.map(v => (items.find(i => i[0] === v) || [v, v])[1]).join(", ")}`));
       for (const [v, t, dis] of items) s.append(el("option", { value: v, disabled: !!dis }, t));
-      s.value = value; s.onchange = () => { on(s.value); changed(); };
+      s.append(el("option", { value: "__several" }, "Several…"));
+      s.value = many ? "__many" : value;
+      s.onchange = async () => {
+        if (s.value === "__several") {
+          const got = await tickModal(title, items, many || [value]);
+          if (got && got.length) setMany(got);
+        } else if (s.value !== "__many") setOne(s.value);
+        changed();
+      };
       return el("div", { class: "opt" }, el("label", {}, label, CS.tip(tip)), s);
     };
-    const kinds = KINDS.filter(([k]) => makers.some(m => m.kind === k));
-    row.append(sel("Who", st.kind, kinds, v => st.kind = v,
-      "The kind of person, as the release's person makers have them. The lists call women “she” and men “he”, and every other kind “they”; add-on lines that don't fit are skipped."));
-    const ag = ages(st.kind);
-    row.append(sel("Age band", st.age, [["", "Any age (by population)"], ...ag.map(a => [a, a.replace("-", "–") + " years", !exists(Object.assign({}, st, { age: a }))])], v => st.age = v,
-      "Any age picks a band the way the release does (by population). Bands this person doesn't have with the other choices are greyed out. The release keeps age and face in the same half of each band."));
+    row.append(multi("Who", "The kind of person, as the release's person makers have them. Several…: tick more than one, and each roll picks one of them. The lists call women “she” and men “he”, and every other kind “they”; add-on lines that don't fit are skipped (with mixed kinds, they are read from the finished text).",
+      st.kind, st.kinds, kinds, v => { st.kind = v; st.kinds = null; },
+      vs => { st.kind = vs[0]; st.kinds = vs.length > 1 ? vs : null; }, "Who: tick the kinds of person to pick from"));
+    const ag = ages(kindsOf(st));
+    const ageItems = [["", "Any age (by population)"], ...ag.map(a => [a, aname(a), !exists(Object.assign({}, st, { age: a, ages: null }))])];
+    row.append(multi("Age band", "Any age picks a band the way the release does (by population). Several…: tick the bands to pick from, each equally likely. Bands this person doesn't have with the other choices are greyed out. The release keeps age and face in the same half of each band.",
+      st.age, st.ages, ageItems, v => { st.age = v; st.ages = null; },
+      vs => { st.age = vs[0]; st.ages = vs.length > 1 ? vs : null; }, "Age band: tick the bands to pick from"));
     const seg = (label, value, items, on, tip) => {
       const sg = el("div", { class: "seg" });
       for (const [v, t, adultOnly] of items) {
@@ -95,8 +122,10 @@
     row.append(seg("Traits", st.traits ? "y" : "n", [["n", "Off"], ["y", "On"]], (v, s) => s.traits = v === "y",
       "On: adds more about the body and look, such as frame, chest, makeup and conditions. Only the gender-diverse kinds have it."));
     box.append(row);
-    const m = find(st);
-    box.append(el("div", { class: "muted small", style: "margin-top:6px" }, "Uses ", el("code", {}, m ? m.n : "—"),
+    const cs = combos(st);
+    if (cs.length > 1) box.append(el("div", { class: "muted small", style: "margin-top:6px" },
+      `Each roll picks one of ${cs.length} person makers (every kind and age band you ticked that exists with these choices). In Detailed mode, open it to pick the build, hair texture, heritage, face, skin and more.`));
+    else box.append(el("div", { class: "muted small", style: "margin-top:6px" }, "Uses ", el("code", {}, cs[0] ? cs[0].n : "—"),
       ". In Detailed mode, open it to pick the build, hair texture, heritage, face, skin and more."));
   }
 
@@ -106,9 +135,49 @@
   const PRON = { woman: "f", man: "m" };
   for (const [k] of KINDS) if (!PRON[k] && k !== "mix_10_45_45_person") PRON[k] = "n";
 
+  /* A tick list in a dialog: items [[value, label, disabled]], returns the ticked values or null. */
+  function tickModal(title, items, ticked) {
+    return CS.modal((box, close) => {
+      const on = new Set(ticked.filter(Boolean));
+      const list = el("div", { class: "checklist ticks" });
+      const draw = () => {
+        list.innerHTML = "";
+        for (const [v, t, dis] of items) {
+          if (!v) continue;
+          const cb = el("input", { type: "checkbox", disabled: !!dis }); cb.checked = on.has(v) && !dis;
+          cb.onchange = () => { if (cb.checked) on.add(v); else on.delete(v); };
+          list.append(el("label", { class: "tickrow" + (dis ? " muted" : "") }, cb, " ", t));
+        }
+      };
+      draw();
+      const all = el("button", { class: "ghost small", onclick: () => { items.forEach(([v, , d]) => { if (v && !d) on.add(v); }); draw(); } }, "Tick all");
+      const none = el("button", { class: "ghost small", onclick: () => { on.clear(); draw(); } }, "Untick all");
+      box.append(el("h3", {}, title), el("div", { class: "actions" }, all, none), list,
+        el("p", { class: "muted small" }, "Each roll picks one of the ticked ones, each equally likely. Greyed out: doesn't exist with the other choices."),
+        el("div", { class: "btns" }, el("button", { onclick: () => close(null) }, "Cancel"),
+          el("button", { class: "primary", onclick: () => close(items.map(i => i[0]).filter(v => v && on.has(v))) }, "Use these")));
+    });
+  }
+
+  /* One list for the root: the maker itself, or a list made here that calls each maker the choices give. */
+  function listName() {
+    const cs = combos(st);
+    if (!cs.length) { const m = find(st); return m ? m.n : "f_create_random_woman"; }
+    if (cs.length === 1) return cs[0].n;
+    const names = cs.map(m => m.n).sort();
+    const name = "@person:" + names.join("+");
+    if (!CS.api.cached(name)) CS.api.register(name, {
+      virtual: true, label: "Person mix", u: names.length, n: names.length,
+      lines: cs.map(m => ({ p: [{ r: m.n }], c: 1, a: !!m.a })),
+    });
+    return name;
+  }
+
   CS.P = {
     render, ensure, KINDS, CLOTH, PRON,
-    listName: () => { const m = find(st); return m ? m.n : "f_create_random_woman"; },
+    listName,
+    /* The pronouns the add-ons must fit, or null when the ticked kinds differ (then read from the text). */
+    pron: () => { const ps = [...new Set(kindsOf(st).map(k => PRON[k]))]; return ps.length === 1 ? ps[0] || null : null; },
     state: () => Object.assign({}, st),
     setState: s => { if (s) st = Object.assign({}, st, s); },
     /* For the group builder: the maker for a kind, options and age band, or null. */

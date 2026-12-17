@@ -35,8 +35,8 @@ The subjects in the chosen menu. Use the folder dropdown and the **Filter…** b
   - **Named:** uses the subject's `_named` list.
   - **Full scene:** the subject in a complete setting.
 - **Person** subjects have their own form:
-  - **Who:** woman, man, trans, intersex, nonbinary and more, or *Anyone*.
-  - **Age band:** *Any age* follows the population.
+  - **Who:** woman, man, trans, intersex, nonbinary and more, or *Anyone*. **Several…** lets you tick more than one; each roll then picks one of them.
+  - **Age band:** *Any age* follows the population. **Several…** lets you tick bands (for example 18–24 and 25–34); each roll picks one, each equally likely.
   - **Length:** Full, Short, Medium or Long.
   - **Clothing:** *Body only* describes the body without clothes; pick clothes with an add-on or the Outfit menu. *With clothes* includes them. Topless, Bottomless and Nude appear only while 19+ is on.
   - **Age shown:** *Looks older* shows the person as looking older than their stated age.
@@ -50,8 +50,13 @@ The subjects in the chosen menu. Use the folder dropdown and the **Filter…** b
   - Kinds that lean feminine take a woman's name in the scene and kinds that lean masculine take a man's; the others fit either.
   - If you lock a scene and then change someone so they don't fit it, a ⚠ line says so.
 - **Quick or Detailed:**
-  - **Quick** rolls everything inside at random.
+  - **Quick** rolls everything inside at random. It shows only the subject's own top choice, so you can still pick one or tick several there.
   - **Detailed** shows every choice inside the subject, as deep as it goes. Click a choice to pick from its options (each option is listed once). Click 🔓 to keep what was rolled, so new rolls leave it alone.
+- **Pick several (a mix):** in any choice's menu, **☑ Pick several…** shows the list with tick boxes. Tick the ones you want (**Tick all** / **Untick all**, and the search box narrows the list first), then:
+  - **Use these:** Random now picks only from the ticked lines, weighted the way the list is. The choice shows *☑ 3 of 12*.
+  - **Save as mix:** give it a name and it is kept for later: it sits at the top of that list's menu (★ name) from then on, and ✕ there deletes it. Mixes are kept in `saved_prompts\_mixes.json`.
+  - **🎲 Random from the ones you ticked** goes back to your ticks after you picked one line; **🎲 Random** goes back to the whole list.
+  - Ticking a part deep inside fixes the parts above it, so your ticks are actually used. Presets keep your ticks.
 - **Add to the prompt:**
   - **+ Art style:** wraps your subject when the style has a place for it.
   - **+ Camera, lens & light**, **+ Weather & setting** and **+ Action & pose.**
@@ -63,7 +68,7 @@ The subjects in the chosen menu. Use the folder dropdown and the **Filter…** b
 
 - Click any coloured part of the prompt to jump to the choice that made it.
 - **Seed:** the same seed with the same choices gives the same prompt.
-- **Wildcard form:** parts you left on Random stay as `__list__` names, so Dynamic Prompts (or a similar extension) varies them on every image. A group keeps its rolled scene when your choices need it (who goes where, the mood), with each person you built in their place. The pronoun check can't hold in this form, because Dynamic Prompts picks the add-on lines itself.
+- **Wildcard form:** parts you left on Random stay as `__list__` names, so Dynamic Prompts (or a similar extension) varies them on every image. Parts where you ticked several lines are written the way Settings says (see below). A group keeps its rolled scene when your choices need it (who goes where, the mood), with each person you built in their place. The pronoun check can't hold in this form, because Dynamic Prompts picks the add-on lines itself.
 - **🎲 New roll** rolls again. **🔒 Lock all** keeps everything as it is. **🔓 Unlock all** sets everything back to Random.
 - **Copy**, **Save…**, **→ UberPrompt** and **Make variations…**, all described below.
 - **↶ Undo** and **↷ Redo** (Ctrl+Z / Ctrl+Y).
@@ -105,6 +110,11 @@ UberPrompt joins several prompts, or pieces of prompts, into one.
 - **Show how common each option is.**
 - **Save the choices with each saved prompt** by default.
 - **Start in** Quick or Detailed mode.
+- **Ticked lines in wildcard form:** how a mix is written when Wildcard form is on.
+  - *Inline {a|b|c}*: Dynamic Prompts' own choice syntax, inside the prompt. Nothing else is needed if you use Dynamic Prompts.
+  - *Wildcard file*: the ticked lines go in a file of their own, and the prompt calls it as `__dc_mixes/name__`. This works with Dynamic Prompts and the other wildcard extensions, as long as the file is in a folder they read.
+  - *Rolled here*: the line this roll picked is written out, so no wildcard extension is needed (it won't vary from image to image).
+- **Folder for mix files** (for *Wildcard file*): a `dc_mixes` folder is made inside the folder you give; pick your wildcard extension's wildcards folder. In Forge, the box suggests the folders your wildcard extensions use. Left empty, the files go in `saved_prompts\wildcard_mixes\dc_mixes`, and you copy them yourself. A saved mix's file is named after the mix and is updated each time; other ticks get a file named after the list and its contents.
 - **Panel sizes:** **Make all equal again**.
 - **Wildcards:** shows the version, the lists folder and the saved prompts folder. **Check for a newer release** asks GitHub, and only when you click it. **Rebuild the index** is needed only after you change the lists yourself.
 

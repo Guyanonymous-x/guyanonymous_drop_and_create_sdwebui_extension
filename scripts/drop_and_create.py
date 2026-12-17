@@ -103,8 +103,11 @@ def get_lib():
                 index = os.path.join(EXT, cfg.get("indexDir", "wildcards_index"))
             else:  # a separate index for each other folder, so switching back is quick
                 index = os.path.join(EXT, "wildcards_index_" + hashlib.sha1(os.path.abspath(src).encode()).hexdigest()[:8])
+            # Folders the WebUI's wildcard extensions read, offered in Settings as places for mix files
+            # (Dynamic Prompts, and the A1111 Wildcards extension's own setting).
+            mix_dirs = [_dynamic_prompts_dir(), (_opt("wcc_wildcards_directory", "") or "").strip()]
             _lib = Library(EXT, wildcards_dir=src, index_dir=index,
-                           saved_dir=os.path.join(EXT, cfg.get("savedDir", "saved_prompts")))
+                           saved_dir=os.path.join(EXT, cfg.get("savedDir", "saved_prompts")), mix_dirs=mix_dirs)
         return _lib
 
 
