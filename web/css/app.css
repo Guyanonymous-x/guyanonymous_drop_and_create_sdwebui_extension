@@ -271,3 +271,4 @@ body.resizing iframe { pointer-events: none; }
 .mixdirset > label { flex: 1 0 100%; }
 .mixdirset input { flex: 1 1 300px; }
 #setMixDirOut { flex: 1 0 100%; word-break: break-all; }
+.grp .gnote { flex: 1 0 100%; }

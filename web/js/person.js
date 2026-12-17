@@ -75,22 +75,7 @@
     const changed = () => { repair(); render(box, onChange); onChange(); };
     const kinds = KINDS.filter(([k]) => makers.some(m => m.kind === k));
     const aname = a => a ? a.replace("-", "–") + " years" : "Any age";
-    /* A dropdown that can also take several: "Several…" opens a tick list. */
-    const multi = (label, tip, value, many, items, setOne, setMany, title) => {
-      const s = el("select", {});
-      if (many) s.append(el("option", { value: "__many" }, `${many.length} ticked: ${many.map(v => (items.find(i => i[0] === v) || [v, v])[1]).join(", ")}`));
-      for (const [v, t, dis] of items) s.append(el("option", { value: v, disabled: !!dis }, t));
-      s.append(el("option", { value: "__several" }, "Several…"));
-      s.value = many ? "__many" : value;
-      s.onchange = async () => {
-        if (s.value === "__several") {
-          const got = await tickModal(title, items, many || [value]);
-          if (got && got.length) setMany(got);
-        } else if (s.value !== "__many") setOne(s.value);
-        changed();
-      };
-      return el("div", { class: "opt" }, el("label", {}, label, CS.tip(tip)), s);
-    };
+    const multi = (...a) => multiSel(...a, changed);
     row.append(multi("Who", "The kind of person, as the release's person makers have them. Several…: tick more than one, and each roll picks one of them. The lists call women “she” and men “he”, and every other kind “they”; add-on lines that don't fit are skipped (with mixed kinds, they are read from the finished text).",
       st.kind, st.kinds, kinds, v => { st.kind = v; st.kinds = null; },
       vs => { st.kind = vs[0]; st.kinds = vs.length > 1 ? vs : null; }, "Who: tick the kinds of person to pick from"));
@@ -135,6 +120,24 @@
   const PRON = { woman: "f", man: "m" };
   for (const [k] of KINDS) if (!PRON[k] && k !== "mix_10_45_45_person") PRON[k] = "n";
 
+  /* A dropdown that can also take several: "Several…" opens a tick list. items [[value, label, disabled]];
+     items with tick: false (or an empty value) are left out of the tick list. */
+  function multiSel(label, tip, value, many, items, setOne, setMany, title, changed) {
+    const s = el("select", {});
+    if (many) s.append(el("option", { value: "__many" }, `${many.length} ticked: ${many.map(v => (items.find(i => i[0] === v) || [v, v])[1]).join(", ")}`));
+    for (const [v, t, dis] of items) s.append(el("option", { value: v, disabled: !!dis }, t));
+    s.append(el("option", { value: "__several" }, "Several…"));
+    s.value = many ? "__many" : value;
+    s.onchange = async () => {
+      if (s.value === "__several") {
+        const got = await tickModal(title, items.filter(i => i[3] !== false), many || [value]);
+        if (got && got.length) setMany(got);
+      } else if (s.value !== "__many") setOne(s.value);
+      changed();
+    };
+    return el("div", { class: "opt" }, el("label", {}, label, CS.tip(tip)), s);
+  }
+
   /* A tick list in a dialog: items [[value, label, disabled]], returns the ticked values or null. */
   function tickModal(title, items, ticked) {
     return CS.modal((box, close) => {
@@ -174,7 +177,7 @@
   }
 
   CS.P = {
-    render, ensure, KINDS, CLOTH, PRON,
+    render, ensure, KINDS, CLOTH, PRON, multiSel,
     listName,
     /* The pronouns the add-ons must fit, or null when the ticked kinds differ (then read from the text). */
     pron: () => { const ps = [...new Set(kindsOf(st).map(k => PRON[k]))]; return ps.length === 1 ? ps[0] || null : null; },
@@ -183,6 +186,17 @@
     /* For the group builder: the maker for a kind, options and age band, or null. */
     maker: (kind, opts, age) => { const m = byKey.get(key(kind, [...opts].sort(), age)); return m && (CS.adult || !m.a) ? m.n : null; },
     agesFor: kind => ages(kind),
+    /* A list made here that calls each of these lists, each equally likely (shown as label). */
+    mixList: (prefix, names, label) => {
+      names = [...new Set(names)].sort();
+      if (names.length === 1) return names[0];
+      const name = prefix + names.join("+");
+      if (!CS.api.cached(name)) CS.api.register(name, {
+        virtual: true, label, u: names.length, n: names.length,
+        lines: names.map(n => { const m = makers.find(x => x.n === n); return { p: [{ r: n }], c: 1, a: !!(m && m.a) }; }),
+      });
+      return name;
+    },
     /* Age bands that have a maker for this kind with exactly these options. */
     agesWith: (kind, opts) => {
       const o = [...opts].sort().join(",");
