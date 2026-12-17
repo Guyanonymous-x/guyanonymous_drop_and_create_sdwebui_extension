@@ -13,7 +13,7 @@ MIX_NAME = re.compile(r"[a-z0-9_]{1,80}")
 STORES = ("presets", "uber", "history", "mixes")
 # Drop and Create's version is the Wildcards 2027 release it is made for.
 # Change both together when moving to a new release.
-APP_VERSION = "v3.1.2"
+APP_VERSION = "v3.1.3"
 MIX_SUB = "dc_mixes"
 RELEASE_API ="https://api.github.com/repos/Guyanonymous-x/guyanonymous_wildcards_2027/releases/latest"
 
