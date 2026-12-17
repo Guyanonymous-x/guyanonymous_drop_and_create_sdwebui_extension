@@ -72,7 +72,7 @@
     const appV = info.app_version || "", relV = CS.meta.release || "";
     $("#appVersion").textContent = appV;
     $("#releaseTag").textContent = "Wildcards 2027 " + relV;
-    // A third number (v3.1.1) is a fix to the app; the first two are the Wildcards release it is made for.
+    // A third number (v3.1.1, v3.1.2) is a change to the app itself; the first two are the Wildcards release it is made for.
     const madeFor = appV.replace(/^(v\d+\.\d+)\.\d+$/, "$1");
     $("#setAppVersion").textContent = appV + (madeFor && relV && madeFor !== relV ? ` — made for Wildcards 2027 ${madeFor}, but the lists in use are ${relV}` : "");
     $("#setRelease").textContent = `${CS.meta.release || "?"} · ${CS.meta.lists.toLocaleString()} lists · index built ${CS.meta.built}`;
