@@ -30,7 +30,7 @@ Choose one way.
 
 ### C. Without git
 
-1. Go to https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension/releases/latest and, under **Assets**, click **Drop_and_Create_Forge_Neo_extension_v3.1.3.zip**.
+1. Go to https://github.com/Guyanonymous-x/guyanonymous_drop_and_create_sdwebui_extension/releases/latest and, under **Assets**, click **Drop_and_Create_Forge_Neo_extension_v3.1.4.zip**.
 2. Unzip it into your WebUI's `extensions` folder. It makes a folder called `guyanonymous_drop_and_create_sdwebui_extension`, so the files end up at `extensions\guyanonymous_drop_and_create_sdwebui_extension\scripts\…`. If your unzip tool adds one more folder around it, move that folder up so it's not one folder deeper.
 3. Start the WebUI.
 

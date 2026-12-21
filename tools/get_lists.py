@@ -89,6 +89,26 @@ def _unzip(path, dest):
         zf.extractall(root)
 
 
+def _move_aside(dest, log):
+    """Make room for the release at dest without losing anything already there.
+
+    A folder with files in it (for example someone's own lists) is renamed to
+    <dest>_old_<date and time>; an empty folder is removed. Nothing is deleted.
+    """
+    if not os.path.isdir(dest):
+        return
+    if not os.listdir(dest):
+        os.rmdir(dest)
+        return
+    old = f"{dest}_old_{time.strftime('%Y-%m-%d_%H%M%S')}"
+    n = 2
+    while os.path.exists(old):
+        old = f"{dest}_old_{time.strftime('%Y-%m-%d_%H%M%S')}_{n}"
+        n += 1
+    os.replace(dest, old)
+    log(f"Your files in {dest} were kept: that folder is now {old}")
+
+
 def get_lists(dest, log=print):
     """Download and unzip the release into dest. Does nothing if dest already has it."""
     dest = os.path.abspath(dest)
@@ -115,8 +135,7 @@ def get_lists(dest, log=print):
             _unzip(p, work)
         else:
             shutil.copy2(p, work)
-    if os.path.isdir(dest):  # an old or partial copy: keep nothing of it
-        shutil.rmtree(dest)
+    _move_aside(dest, log)
     os.replace(work, dest)
     shutil.rmtree(cache, ignore_errors=True)
     log(f"The lists are in {dest}")

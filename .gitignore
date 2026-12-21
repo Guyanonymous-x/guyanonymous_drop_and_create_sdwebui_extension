@@ -19,3 +19,4 @@ node_modules/
 /runtime/
 /wildcards_download/
 /wildcards_unzipping/
+/wildcards_old_*/
