@@ -35,6 +35,11 @@
     /* A list made in the app (a person mix); it lives only in this page. */
     register(name, data) { lists.set(name, data); },
     releaseCheck: () => get("release_check"),
+    searchLines: (q, adult, modules) => get("search_lines", { q, adult: adult ? 1 : 0, modules: (modules || []).join(",") }),
+    listsState: () => get("lists_state"),
+    updateLists: () => post("update_lists", {}),
+    backup: () => get("backup"),
+    restore: data => post("restore", data),
     cached: name => lists.get(name),
     /* Fetch many lists at once; returns when all are in the cache. */
     async need(names) {

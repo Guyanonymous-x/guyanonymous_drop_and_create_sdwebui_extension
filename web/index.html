@@ -13,6 +13,7 @@
     <button class="tab active" data-page="create" role="tab">Create</button>
     <button class="tab" data-page="uber" role="tab">UberPrompt <span class="pill" id="uberCount"></span></button>
     <button class="tab" data-page="saved" role="tab">Saved &amp; history</button>
+    <button class="tab" data-page="library" role="tab">My library</button>
     <button class="tab" data-page="settings" role="tab">Settings</button>
   </nav>
   <div class="topright">
@@ -32,27 +33,30 @@
       </div>
       <div class="sidehead" data-tip-at="in" data-tip="Pick a kind of thing here, then a subject in the next column. The number is how many subjects it has. People also has Build a person and Build a group.">What do you want to create?</div>
       <ul class="menus" id="menuList"></ul>
-      <div class="sidehead" data-tip-at="in" data-tip="Favourites: subjects you starred (☆ beside a subject's name). Recent: the subjects you opened lately. Browse all lists: every list in every module, by folder.">More</div>
+      <div class="sidehead" data-tip-at="in" data-tip="Favourites: subjects you starred (☆ beside a subject's name). Recent: the subjects you opened lately. Search inside lists: finds words in the lines themselves. Browse all lists: every list in every module, by folder.">More</div>
       <ul class="menus">
         <li><button class="menu" data-special="favs"><span class="mi">★</span><span class="ml">Favourites</span><span class="mc" id="favCount"></span></button></li>
         <li><button class="menu" data-special="recent"><span class="mi">🕘</span><span class="ml">Recent subjects</span></button></li>
+        <li><button class="menu" data-special="deep"><span class="mi">🔎</span><span class="ml">Search inside lists</span></button></li>
         <li><button class="menu" data-special="browse"><span class="mi">🗂️</span><span class="ml">Browse all lists</span></button></li>
       </ul>
     </aside>
 
-    <div class="subjects" id="subjectsPane">
+    <div class="subjects start" id="subjectsPane">
       <div class="panehead">
         <div class="panetitle" id="subjTitle">Pick a menu</div>
         <div class="paneblurb" id="subjBlurb"></div>
         <div class="row">
           <select id="groupSelect" title="Folder"></select>
-          <input id="subjFilter" type="search" placeholder="Filter…" autocomplete="off" data-tip="The folder menu shows one folder of subjects; Filter keeps the subjects whose name has all the words you type.">
+          <input id="subjFilter" type="search" placeholder="Filter…" autocomplete="off" data-tip="The folder menu shows one folder of subjects; Filter keeps the subjects whose name has all the words you type. The buttons below keep only what is new, what has a full scene, or one era or place; ≡ hides the preview lines.">
         </div>
+        <div class="filters hidden" id="filterRow"></div>
       </div>
       <div class="subjlist" id="subjList"></div>
     </div>
 
     <div class="builder" id="builder">
+      <div class="banner hidden" id="listsBanner"></div>
       <div class="empty" id="builderEmpty">
         <h2>Pick something to create</h2>
         <p>Choose a menu on the left, then a subject. Everything starts as <b>Random</b>; change only what you care about.</p>
@@ -65,6 +69,7 @@
             <div class="bsub" id="bSub"></div>
           </div>
           <div class="bheadr">
+            <button class="ghost hidden" id="saveCharBtn" title="Keep this person exactly as rolled">🎴 Save as character</button>
             <select id="presetSelect" title="Presets"><option value="">Presets…</option></select>
             <button class="ghost" id="savePresetBtn" title="Save these choices as a preset" data-tip="A preset keeps the subject, its options, every choice you've fixed and the add-ons, to load again from Presets. Random parts stay Random.">Save preset</button>
           </div>
@@ -73,24 +78,27 @@
         <div class="opts" id="optsRow"></div>
         <div class="person hidden" id="personForm"></div>
         <div class="person hidden" id="groupForm"></div>
+        <div class="person hidden" id="builderForm"></div>
 
         <div class="modebar">
           <div class="seg" id="modeSeg">
             <button data-mode="quick" class="on" title="Only the essentials">Quick</button>
             <button data-mode="detailed" title="Every choice, as deep as you like">Detailed</button>
           </div>
-          <span class="tipslot" data-tip-at="in" data-tip="Quick: everything inside the subject is rolled at random, weighted the way the lists are. Detailed: shows every choice inside as a tree; click one to pick from its options, ▸ to open the parts inside it, 🔓 to keep what was rolled."></span>
+          <span class="tipslot" data-tip-at="in" data-tip="Quick: everything inside the subject is rolled at random, weighted the way the lists are. Detailed: shows every choice inside as a tree; click one to pick from its options, ▸ to open the parts inside it, ↻ to roll only that part again, 🔓 to keep what was rolled, 🚫 to never get that line again."></span>
           <span class="muted small" id="modeHint">Quick: everything inside is Random. Switch to Detailed to choose parts.</span>
         </div>
 
         <div class="tree hidden" id="slotTree"></div>
 
         <div class="extras">
-          <div class="extrashead" data-tip-at="in" data-tip="Adds a second list after your subject: an art style, camera and light, weather and setting, or an action or pose. A style that has a place for the subject wraps around it. Add-on lines whose “she” or “he” doesn't fit your subject are skipped.">Add to the prompt
+          <div class="extrashead" data-tip-at="in" data-tip="Adds a second list after your subject: an art style, camera and light, weather and setting, an action or pose, clothes for the person, or an injury. A style that has a place for the subject wraps around it. Add-on lines whose “she” or “he” doesn't fit your subject are skipped.">Add to the prompt
             <button class="ghost small" data-addon="style">+ Art style</button>
             <button class="ghost small" data-addon="camera">+ Camera, lens &amp; light</button>
             <button class="ghost small" data-addon="setting">+ Weather &amp; setting</button>
             <button class="ghost small" data-addon="action">+ Action &amp; pose</button>
+            <button class="ghost small" data-addon="clothes">+ Clothes</button>
+            <button class="ghost small" data-addon="injury">+ Injury</button>
           </div>
           <div id="extraList"></div>
         </div>
@@ -99,28 +107,33 @@
 
     <div class="result" id="resultPane">
       <div class="resulthead">
-        <span data-tip-at="in" data-tip="The finished prompt. Click any coloured part to jump to the choice that made it. On the right: a rough token count, in chunks of 75.">Prompt</span>
+        <span data-tip-at="in" data-tip="The finished prompt. Each main part has its own colour, named below it; click a part or its name to jump to that choice. Edit lets you change the words by hand: Copy, Save, UberPrompt and Forge then use your version until the next roll. On the right: a rough token count, in chunks of 75.">Prompt</span>
         <span class="muted small" id="tokenMeter"></span>
       </div>
       <div class="preview" id="preview" tabindex="0"><span class="muted">Your prompt appears here.</span></div>
+      <textarea class="preview hidden" id="editBox" aria-label="Edit the prompt"></textarea>
+      <div class="colorkey hidden" id="colorKey"></div>
       <div class="warnbox hidden" id="warnBox"></div>
       <div class="seedrow">
         <label class="small">Seed <input id="seedInput" type="number" min="0" max="4294967295"></label><span class="tipslot" data-tip-at="in" data-tip="The same seed with the same choices gives the same prompt again. Type one in, or press New roll for a new one."></span>
-        <label class="small"><input type="checkbox" id="wildForm"> Wildcard form</label><span class="tipslot" data-tip-at="in" data-tip="Keeps __list__ names for the parts left on Random, so Dynamic Prompts varies them on every image. Only parts you lock keep your choices; a group also keeps its rolled scene and the people you built. Parts where you ticked several lines are written the way Settings says: inline {a|b|c}, a wildcard file, or the line rolled here. The pronoun check can't hold here: Dynamic Prompts picks add-on lines itself."></span>
+        <label class="small"><input type="checkbox" id="wildForm"> Wildcard form</label><span class="tipslot" data-tip-at="in" data-tip="Keeps __list__ names for the parts left on Random, so Dynamic Prompts varies them on every image. Only parts you lock keep your choices; a group also keeps its rolled scene and the people you built. Parts where you ticked several lines are written the way Settings says: inline {a|b|c}, a wildcard file, or the line rolled here. The pronoun check can't hold here: Dynamic Prompts picks add-on lines itself. Banned lines can't be held back here either."></span>
+        <button class="ghost small" id="editBtn" title="Change the words by hand">✎ Edit</button>
       </div>
       <div class="actions">
         <button class="primary" id="rollBtn" title="New roll (Ctrl+Enter)">🎲 New roll</button>
+        <button id="compareBtn" title="Several rolls side by side; keep one">⧉ Compare</button>
         <button id="lockAllBtn" title="Keep everything as it is now">🔒 Lock all</button>
-        <button id="unlockAllBtn" title="Set everything back to Random">🔓 Unlock all</button><span class="tipslot" data-tip-at="in" data-tip="New roll: rolls again every part left on Random (Ctrl+Enter). Lock all: keeps everything as it is now. Unlock all: sets everything back to Random."></span>
+        <button id="unlockAllBtn" title="Set everything back to Random">🔓 Unlock all</button><span class="tipslot" data-tip-at="in" data-tip="New roll: rolls again every part left on Random (Ctrl+Enter). Compare: shows four other rolls beside this one, to keep the one you like. Lock all: keeps everything as it is now. Unlock all: sets everything back to Random."></span>
       </div>
       <div class="actions">
         <button id="copyBtn" title="Copy (Ctrl+Shift+C)">Copy</button>
         <button id="saveBtn">Save…</button>
         <button id="uberBtn">→ UberPrompt</button>
-        <button id="batchBtn">Make variations…</button><span class="tipslot" data-tip-at="in" data-tip="Copy: copies the prompt. Save: adds it to a prompt list (one prompt per line) or a new file. → UberPrompt: adds it as a box there. Make variations: many prompts at once, keeping what you fixed and rolling the Random parts again."></span>
+        <button id="batchBtn">Make variations…</button><span class="tipslot" data-tip-at="in" data-tip="Copy: copies the prompt. Save: adds it to a prompt list (one prompt per line) or a new file. → UberPrompt: adds it as a box there. Make variations: many prompts at once, keeping what you fixed: either rolling the Random parts again, or one prompt for each choice of a part you pick."></span>
       </div>
       <div class="actions forge-only hidden">
-        <button id="forgeBtn" class="forge">Send to Forge…</button><span class="tipslot" data-tip-at="in" data-tip="Puts the prompt in Forge's txt2img or img2img prompt box (replace, or add at the start or end), or in the “Prompts from file or textbox” script's list. The script is picked for you if it isn't yet."></span>
+        <button id="forgeBtn" class="forge">Send to Forge…</button>
+        <button id="queueBtn" class="forge">Make pictures…</button><span class="tipslot" data-tip-at="in" data-tip="Puts the prompt in Forge's txt2img or img2img prompt box (replace, or add at the start or end), or in the “Prompts from file or textbox” script's list. The script is picked for you if it isn't yet. Make pictures: presses Generate in txt2img for you, with the model and settings you have there, one prompt after another, and shows the pictures here."></span>
       </div>
       <div class="undo small">
         <button class="ghost small" id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
@@ -164,10 +177,12 @@
       <div class="savedcol">
         <h2 data-tip-at="in" data-tip="The .txt files in the saved prompts folder (shown below). Click one to see its lines; each line is one prompt.">Saved prompt files</h2>
         <p class="muted small" id="savedDir"></p>
+        <div class="row filterfiles"><select id="folderSelect" title="Folder"></select><select id="tagSelect" title="Tag"></select></div>
         <ul class="filelist" id="fileList"></ul>
       </div>
       <div class="savedcol wide">
         <h3 id="fileTitle">Pick a file</h3>
+        <div class="filemeta hidden" id="fileMeta"></div>
         <input id="fileFilter" type="search" placeholder="Filter lines…" class="hidden">
         <ol class="lines" id="fileLines"></ol>
       </div>
@@ -178,11 +193,24 @@
     </div>
   </section>
 
+  <!-- LIBRARY -->
+  <section class="page" id="page-library">
+    <div class="libwrap">
+      <div class="savedcol"><h2 data-tip-at="in" data-tip="Lines you ticked in a list's menu and saved under a name. Use opens the list with only those lines.">Mixes</h2><ul class="lines" id="libMixes"></ul></div>
+      <div class="savedcol"><h2 data-tip-at="in" data-tip="People kept exactly as they were rolled. Open one to change it, or put them in Build a scene.">Characters</h2><ul class="lines" id="libChars"></ul></div>
+      <div class="savedcol"><h2 data-tip-at="in" data-tip="Lines Random never picks. You can still pick one by hand.">Banned lines</h2><ul class="lines" id="libBans"></ul></div>
+      <div class="savedcol"><h2 data-tip-at="in" data-tip="A subject with its options, fixed choices and add-ons.">Presets</h2><ul class="lines" id="libPresets"></ul></div>
+    </div>
+  </section>
+
   <!-- SETTINGS -->
   <section class="page" id="page-settings">
     <div class="settings">
       <h2>Settings</h2>
       <div class="set"><label>Theme</label><select id="setTheme"><option value="auto">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+      <div class="set"><label>Text size</label><select id="setSize"><option value="0.9">Small</option><option value="1">Normal</option><option value="1.15">Large</option><option value="1.3">Larger</option><option value="1.5">Largest</option></select></div>
+      <div class="set"><label data-tip-at="in" data-tip="Shows only the names in the subject list, without the line of text under each.">Compact subject list</label><input type="checkbox" id="setCompact"></div>
+      <div class="set"><label data-tip-at="in" data-tip="Shows the names of the coloured parts under the prompt.">Colour key under the prompt</label><input type="checkbox" id="setKey"></div>
       <div class="set"><label data-tip-at="in" data-tip="How options are sorted in the choice dropdowns: A–Z, most common first (by how often a line repeats in its list), the list's own order, or grouped.">Dropdown order</label><select id="setSort"><option value="az">A–Z</option><option value="common">Most common first</option><option value="orig">Original order</option><option value="group">Grouped</option></select></div>
       <div class="set"><label data-tip-at="in" data-tip="Shows ×N and % beside each option: how often it repeats in its list. Random is weighted the same way.">Show how common each option is</label><input type="checkbox" id="setCounts"></div>
       <div class="set"><label data-tip-at="in" data-tip="Also writes the choices behind each saved prompt to a .recipes.jsonl file beside it, so the prompt can be reopened and changed.">Save the choices with each saved prompt (a .recipes.jsonl file beside it)</label><input type="checkbox" id="setRecipes"></div>
@@ -197,7 +225,10 @@
       <div class="set"><label data-tip-at="in" data-tip="Where the Wildcards 2027 lists are read from. Drop and Create only reads them; it never changes them.">Lists folder</label><code id="setSource"></code></div>
       <div class="set"><label data-tip-at="in" data-tip="Where Save writes prompt files, presets and UberPrompt layouts.">Saved prompts folder</label><code id="setSaved"></code></div>
       <div class="set"><button id="checkRelease">Check for a newer release</button><span class="tipslot" data-tip-at="in" data-tip="Asks GitHub for the newest Wildcards 2027 release. It only goes online when you click."></span><span class="muted small" id="releaseResult"></span></div>
-      <div class="set"><button id="rebuildIndex">Rebuild the index</button><span class="muted small">Do this after unzipping a new release into the lists folder (about a minute).</span></div>
+      <div class="set hidden" id="updateRow"><button id="updateLists">Get the new lists</button><span class="muted small" id="updateNote"></span></div>
+      <div class="set"><button id="rebuildIndex">Rebuild the index</button><span class="muted small">Do this after unzipping a new release into the lists folder (two or three minutes).</span></div>
+      <h3>Back up</h3>
+      <div class="set"><button id="backupBtn">Back up everything…</button><span class="tipslot" data-tip-at="in" data-tip="One file with your saved prompts, presets, mixes, characters, banned lines, folders and tags, layouts, favourites, recent prompts and settings. The wildcard lists aren't in it."></span><label class="button">Restore a backup… <input type="file" id="restoreFile" accept=".json,application/json" hidden></label><span class="muted small" id="backupNote"></span></div>
       <h3>About</h3>
       <p class="muted small">Drop and Create builds prompts from Guyanonymous' Wildcards 2027 lists. It only reads the lists; it never changes them. Options appear once each in the dropdowns; <b>Random</b> keeps each list's own weighting.</p>
     </div>
@@ -207,15 +238,20 @@
 <div class="toast hidden" id="toast"></div>
 <div class="modal hidden" id="modal"><div class="modalbox" id="modalBox"></div></div>
 <div class="popover hidden" id="picker"></div>
+<div class="queue hidden" id="queueBox"></div>
 
 <script src="js/util.js"></script>
 <script src="js/forge.js"></script>
 <script src="js/api.js"></script>
 <script src="js/resolver.js"></script>
 <script src="js/picker.js"></script>
+<script src="js/builders.js"></script>
+<script src="js/library.js"></script>
 <script src="js/create.js"></script>
 <script src="js/person.js"></script>
 <script src="js/group.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/batch.js"></script>
 <script src="js/uber.js"></script>
 <script src="js/saved.js"></script>
 <script src="js/layout.js"></script>

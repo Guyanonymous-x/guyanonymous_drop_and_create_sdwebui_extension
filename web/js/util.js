@@ -128,22 +128,52 @@ window.CS = window.CS || {};
     athl: "athletic", avg: "average", musc: "muscular", vheavy: "very heavy", bt: "build", y: "", opt: "optional",
     desc: "description", vis: "look only", fspecies: "fantasy species", fveh: "", rveh: "", veh: "vehicle", loc: "",
     acc: "accessory", f: "", m: "", any: "", prompt: "", char: "", create: "", random: "", ctry: "country", w: "with",
-    num: "number", bld: "building", reldesc: "", pdesc: "", lensf: "lens",
+    num: "number", bld: "building", reldesc: "", pdesc: "", lensf: "lens", rtb: "", masc: "mascot", trad: "tradition", fig: "figure",
+    fund: "fundraiser", inj: "injury", hr: "", na: "", wrest: "wrestling", bantoy: "banned toy", fadtoy: "fad toy", fweap: "", gw: "", tr: "",
+    grp: "group", preg: "pregnancy", bcf: "BC Ferries", subj: "", cam: "camera", lite: "light", photostyle: "photo style", cond: "condition", expr: "expression", culture: "",
   };
   const HAIR = { C: "curly hair", K: "coily hair", S: "straight hair", W: "wavy hair" };
-  CS.friendly = function (name) {
+  // Words given a plain name in v6.0; mixes saved before that spell them out (CS.friendly(name, true)).
+  const SINCE_V6 = new Set(["rtb", "masc", "trad", "fig", "fund", "inj", "hr", "na", "wrest", "bantoy", "fadtoy", "fweap", "gw", "tr", "grp", "preg", "bcf", "subj", "cam", "lite", "photostyle", "cond", "expr", "culture"]);
+  // Names that say where a scene is from before what it shows (cities_na_ny_e1_pl_harbor): only what it shows.
+  const SCENE = /^(?:cities_na_[a-z]+|hr_[a-z0-9]+|ferries_[a-z]+)_(?:(?:e\d+|now)_)?(?:pl|s|h|f|look)_(.+)$/;
+  CS.friendly = function (name, old) {
     if (!name) return "";
+    if (!old) { const m = SCENE.exec(name); if (m) name = m[1]; }
     let n = name.replace(/__/g, "_").replace(/(^|_)age(\d+)_(\d+)(?=_|$)/g, "$1age $2–$3");
     const toks = n.split("_").filter(Boolean);
     const out = [];
     toks.forEach((t, i) => {
       if (i === toks.length - 1 && HAIR[t]) { out.push(HAIR[t]); return; }
-      const w = Object.prototype.hasOwnProperty.call(WORDS, t) ? WORDS[t] : t;
+      const w = Object.prototype.hasOwnProperty.call(WORDS, t) && !(old && SINCE_V6.has(t)) ? WORDS[t] : t;
       if (w) out.push(w);
     });
     const s = out.join(" ").replace(/\s+/g, " ").trim() || name;
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
+
+  /* A folder's plain name: the longest part of its path the menu map names, or its own words. */
+  CS.folderName = function (path) {
+    if (!path) return "";
+    const named = (CS.meta && CS.meta.folders) || {};
+    const parts = path.split("/");
+    for (let n = parts.length; n > 0; n--) {
+      const hit = named[parts.slice(0, n).join("/")];
+      if (hit) return hit;
+    }
+    const s = parts.slice(1).join(" › ").replace(/_/g, " ") || path;
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+
+  /* Asks for one line of text; returns it, or null. */
+  CS.ask = (title, label, value, note, ok = "Save") => CS.modal((box, close) => {
+    const inp = CS.el("input", { type: "text", maxlength: "80", value: value || "" });
+    inp.onkeydown = e => { if (e.key === "Enter") close(inp.value.trim() || null); };
+    box.append(CS.el("h3", {}, title), CS.el("div", { class: "field" }, CS.el("label", {}, label), inp),
+      note ? CS.el("p", { class: "muted small" }, note) : "",
+      CS.el("div", { class: "btns" }, CS.el("button", { onclick: () => close(null) }, "Cancel"),
+        CS.el("button", { class: "primary", onclick: () => close(inp.value.trim() || null) }, ok)));
+  });
 
   CS.copy = async function (text) {
     try { await navigator.clipboard.writeText(text); CS.toast("Copied"); }

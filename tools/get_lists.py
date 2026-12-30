@@ -2,9 +2,9 @@
 
     python tools/get_lists.py [wildcards folder]
 
-Gets the 18 module zips of the release this version of Drop and Create is made for from Guy's
-GitHub releases page, checks each against its known checksum, and unzips them. About 140 MB to
-download; about 1 GB once unzipped. If it stops part way, run it again: finished downloads are kept
+Gets the 25 module zips of the release this version of Drop and Create is made for from Guy's
+GitHub releases page, checks each against its known checksum, and unzips them. About 195 MB to
+download; about 1.7 GB once unzipped. If it stops part way, run it again: finished downloads are kept
 until everything is unzipped. Only Python's standard library is used.
 """
 import hashlib
@@ -15,30 +15,37 @@ import time
 import urllib.request
 import zipfile
 
-RELEASE = "v3.1"
+RELEASE = "v6.0"
 BASE = f"https://github.com/Guyanonymous-x/guyanonymous_wildcards_2027/releases/download/{RELEASE}/"
 P = "Guyanonymous_Wildcards_2027_"
 # name, size, sha256 (from the release page)
 FILES = [
-    (P + "Adult_v3.1.zip", 6910630, "8562d0d17935cab4390d6e581aee5be1e5e899fdd1fbdd6c02ce740e21a12507"),
-    (P + "Animals_v3.1.zip", 432763, "f909e1dce325ee03a74426ceced593f8ae65bf29c2f07902aa30f6364a8b0793"),
-    (P + "CORE_Clothing_v3.1.zip", 35433466, "7c6240309ab93b9dcc79ba825f8d3c151a1a8baaaaeafc340fb3ac4b9b8e6b3b"),
-    (P + "CORE_Helpers_v3.1.zip", 3726587, "73825237e96ab88b198247f848d956ef7bcd033601ba34712b1b4cca67d8340a"),
-    (P + "CORE_People_v3.1.zip", 21507238, "ed921eeae959e0c8713246f78fe4ea7043af23f49eebb1f875e95f1f8dbea107"),
-    (P + "Everyday_Places_v3.1.zip", 18111690, "3598eb6403da62add9a69c401ccf7fc81430f6d8e665fbe8c3d1aba76ba1707a"),
-    (P + "Faiths_v3.1.zip", 11684691, "1acdca759763f651fe12301f00948a77b38f56f33f3f4e6b0a3ee78b4df4a194"),
-    (P + "Genres_v3.1.zip", 4321071, "cfd80ec6b4d0e48b6ad95aeda128f222d204047558a6593084619428a13ac6e8"),
-    (P + "Jobs_v3.1.zip", 6047449, "2f9b6602f54fc7b2f046ac5cd65e56fc03246f39c7a3fc3a495a8504c2d589f7"),
-    (P + "Lairs_v3.1.zip", 2216641, "2e829046ee9904b72cfbe963a065a49d12eb936c8c5d37d7c4480f9454b75311"),
-    (P + "Medical_Graphic_v3.1.zip", 894467, "bcb7ea1fb4913b0317afcdb7a911378119b6060c8fcd5236a223c93ac7080f1c"),
-    (P + "Medical_v3.1.zip", 1417385, "d303b79896a5e39ea5b376170b3cfa83ce33a7c48565b07fab98062315bbd226"),
-    (P + "Objects_v3.1.zip", 12697796, "2ab4085ae6e478a056bff76f4dc15b2219a5056b43823d4026f814324e65f189"),
-    (P + "Odd_Places_v3.1.zip", 2395844, "3c05855b2c41b2d128043f979f408d1fc094430cf4ea000d4193b4ba9d40a323"),
-    (P + "Toys_v3.1.zip", 3004901, "62532dc28803eb0d2e5601df1e532c753ef097acd5e3328b27ca74af7a131acd"),
-    (P + "Vehicles_v3.1.zip", 8059208, "5e983e11b76ce5961540d5a4dcd0102ea409a28735abd2d7b25e4b96efc1923d"),
-    (P + "Vice_v3.1.zip", 1916761, "a29bbaa86874b69489b1457550f4db8536a9ff802a158b4ee709f7695be08919"),
-    (P + "Weapons_v3.1.zip", 148747, "f7c12131bfc7b05d855cef9801d2dfcc26ea1524902c4b3cde984cc9d692d89a"),
-    ("README_Guyanonymous_Wildcards_2027.txt", 20235, "eae377df10c84ec9a2673061b4b63261881011dd3750460bc3a3e99f12ac973f"),
+    (P + "Adult_v6.0.zip", 8828223, "fe7fa0186511e5aa959112dd02bc8dbb419336c7e7e656666f0102400e9dc353"),
+    (P + "Animals_v6.0.zip", 434766, "51ea94107e0194320da6c847c10903fb1ab9a1a097320e6dd3cdaf20a272ab46"),
+    (P + "CORE_Clothing_v6.0.zip", 41375122, "e86332ee8970b5ec44b82230607faeb4526423af62faf7617f3168869e56de10"),
+    (P + "CORE_Helpers_v6.0.zip", 3880813, "92952aa26d53632f78ec55123bdfb8aed34dc0bc4ecdba86e43f4006333d22c3"),
+    (P + "CORE_People_v6.0.zip", 25059209, "7ec75500c1e7960ba8ba5647cc63df86251e9e2d3666775c0b83909161748478"),
+    (P + "Cities_NorthAmerica_v6.0.zip", 16610738, "d45ba94bd7235e6c67f9ed6303cdc5aaea69822afdd622603f29cc4da9ae96b1"),
+    (P + "Everyday_Places_v6.0.zip", 18512559, "af69cc102c7c78439c67a1b2a558ef33bd09b798c3b0925e7ab4a04bda8cb69b"),
+    (P + "Faiths_v6.0.zip", 12851077, "80cc0d238631dc14dd213419725441782f3720fedf19a7a8c17cccf17df1488e"),
+    (P + "Fashion_v6.0.zip", 158081, "80b7e9f3b827c9776cc7e08b77b61072d263c184a196cea967c239c8a716173e"),
+    (P + "Ferries_v6.0.zip", 760130, "9ad63ef0251d1b58c3844ef9a56cd94298040391028e94447fd8b6b9f535e37c"),
+    (P + "Genres_v6.0.zip", 4322971, "dd1930c2fbae6a04eac0a457d61bff9b8e311b322f4ccb971c970b8e1917bf26"),
+    (P + "GuysStyles_v6.0.zip", 214288, "705b1511abe377c259e39e7df4caa02cc403fefb0f9df611cf8a663005542610"),
+    (P + "HumanRights_v6.0.zip", 3227234, "9edc730b88a7800fc658e6037a8f702fb42dcabe5cdb07e7e8842ea43209e895"),
+    (P + "Jobs_v6.0.zip", 6074041, "58085ff8ff8c54c59d5d455964b954957c5e91c60a0d001213f35cc53a74ff95"),
+    (P + "Lairs_v6.0.zip", 2218700, "7e3fca7a2c9c38ee0f349fccad851814c669282097c56df368b132082255cb78"),
+    (P + "Medical_Graphic_v6.0.zip", 2805491, "9ed6c582bcbe5c225d41616b24eaae685d8998b94b1f977a016a59645342532f"),
+    (P + "Medical_v6.0.zip", 1419541, "3a76a8bb961a411a0339b19e43dff74ad4aa3721a296811787a86a89ecbdcbc0"),
+    (P + "Objects_v6.0.zip", 12750609, "f8ccf76270eb2db0c5e2b38bc1bf0924ef4c65133685ea4c0c991858fa7b4e79"),
+    (P + "Odd_Places_v6.0.zip", 2840025, "ac28e88ce2040190a8cdda37330574a9d843dd3f609117003d8b0ff1340901af"),
+    (P + "RaiseTheBar_v6.0.zip", 5196386, "e8157201a4237eeaf5d8b3f263f03bcd063cb92b2d67fcb0f86ea3964ea55d82"),
+    (P + "Toys_v6.0.zip", 3363077, "817451e2d0f548e23b5d303700f348ef894b30aa3838fac6c7bb520c6805c620"),
+    (P + "Vehicles_v6.0.zip", 11263101, "7bde83023fcbd36d86af217cb1cbf1fbef29afe1f24ce22776d0c2e29fb6e3e3"),
+    (P + "Vice_v6.0.zip", 1918710, "2c330435131d34cca8232e98cef5a27f1e37ad8b8fe8d8f95cd385e628d93cd6"),
+    (P + "Weapons_v6.0.zip", 2394146, "e99b5002b99167e518c8bf29c89d0c035c2790b9293dc557a22ad6a374b18bfc"),
+    (P + "Wrestling_v6.0.zip", 5262324, "b40dec1c8c9d7c67666dc21c45891e5d52ba5e6ac0a105889afac99f01a2f2d4"),
+    ("README_Guyanonymous_Wildcards_2027.txt", 38079, "8ee000bf1460db1a2f4d9be7c6892a3865985805e3f8ea67add8188593f41c12"),
 ]
 README = "README_Guyanonymous_Wildcards_2027.txt"
 
@@ -79,14 +86,45 @@ def _download(name, size, sha, folder, log):
     return path
 
 
-def _unzip(path, dest):
+def _progress(total, log):
+    """Counts unzipped files, and says how far it is every 5% or every minute."""
+    start = said = time.time()
+    count = last = 0
+
+    def step():
+        nonlocal count, last, said
+        count += 1
+        now = time.time()
+        if count < total and (count - last) * 20 < total and now - said < 60:
+            return
+        last, said = count, now
+        left = (now - start) / count * (total - count)
+        log(f"  {count / total:4.0%}  unzipped" + (f", about {left / 60:.0f} minutes left" if left >= 90 else ""))
+    return step
+
+
+def _rename(old, new):
+    """Rename a folder, waiting a little if something (a virus scanner, an open file) holds it for a moment."""
+    for wait in (1, 2, 4, 8, 15, 0):
+        try:
+            return os.replace(old, new)
+        except PermissionError:
+            if not wait:
+                raise
+            time.sleep(wait)
+
+
+def _unzip(path, dest, step=None):
     root = os.path.normpath(dest)
     with zipfile.ZipFile(path) as zf:
         for m in zf.infolist():
             p = os.path.normpath(os.path.join(root, m.filename))
             if not p.startswith(root + os.sep):
                 raise RuntimeError(f"Unsafe path in {os.path.basename(path)}: {m.filename}")
-        zf.extractall(root)
+        for m in zf.infolist():
+            zf.extract(m, root)
+            if step:
+                step()
 
 
 def _move_aside(dest, log):
@@ -94,6 +132,7 @@ def _move_aside(dest, log):
 
     A folder with files in it (for example someone's own lists) is renamed to
     <dest>_old_<date and time>; an empty folder is removed. Nothing is deleted.
+    Returns the new name of a folder it kept.
     """
     if not os.path.isdir(dest):
         return
@@ -105,41 +144,49 @@ def _move_aside(dest, log):
     while os.path.exists(old):
         old = f"{dest}_old_{time.strftime('%Y-%m-%d_%H%M%S')}_{n}"
         n += 1
-    os.replace(dest, old)
+    _rename(dest, old)
     log(f"Your files in {dest} were kept: that folder is now {old}")
+    return old
 
 
-def get_lists(dest, log=print):
-    """Download and unzip the release into dest. Does nothing if dest already has it."""
+def get_lists(dest, log=print, replace=False):
+    """Download and unzip the release into dest. Does nothing if dest already has lists, unless replace is
+    set ("Get the new lists" in Settings): then the folder there now is kept beside it under another name."""
     dest = os.path.abspath(dest)
-    if have_lists(dest):
+    if have_lists(dest) and not replace:
         return False
     parent = os.path.dirname(dest)
     cache = os.path.join(parent, "wildcards_download")
     work = dest + "_unzipping"
     os.makedirs(cache, exist_ok=True)
     total = sum(s for _, s, _ in FILES)
-    log(f"Downloading Guyanonymous' Wildcards 2027 {RELEASE} from GitHub ({total / 1e6:.0f} MB, first start only)...")
+    log(f"Downloading Guyanonymous' Wildcards 2027 {RELEASE} from GitHub ({total / 1e6:.0f} MB)...")
     got = 0
     paths = []
     for name, size, sha in FILES:
         paths.append(_download(name, size, sha, cache, log))
         got += size
         log(f"  {got / total:4.0%}  {name}")
-    log("Unzipping...")
+    total = 0
+    for p in paths:
+        if p.endswith(".zip"):
+            with zipfile.ZipFile(p) as zf:
+                total += len(zf.infolist())
+    log(f"Unzipping {total:,} files (minutes on a fast drive; an external hard drive can need an hour or more)...")
+    step = _progress(total, log)
     if os.path.isdir(work):
         shutil.rmtree(work)
     os.makedirs(work)
     for p in paths:
         if p.endswith(".zip"):
-            _unzip(p, work)
+            _unzip(p, work, step)
         else:
             shutil.copy2(p, work)
-    _move_aside(dest, log)
-    os.replace(work, dest)
+    old = _move_aside(dest, log)
+    _rename(work, dest)
     shutil.rmtree(cache, ignore_errors=True)
     log(f"The lists are in {dest}")
-    return True
+    return old or True
 
 
 if __name__ == "__main__":

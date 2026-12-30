@@ -9,37 +9,44 @@
       if (typeof p === "string") return CS.esc(p);
       if (p.r) return `<span class="ref" title="${CS.esc(p.r)}">${CS.esc(CS.friendly(p.r))}</span>`;
       if (p.get) return `<span class="ref">${CS.esc(p.get)}</span>`;
-      return "";
+      return p.end ? "." : "";
     }).join("") || "<i>(empty)</i>";
   }
-  function lineText(parts) {
-    return parts.map(p => typeof p === "string" ? p : p.r ? "[" + CS.friendly(p.r) + "]" : p.get ? "[" + p.get + "]" : "").join("").trim();
+  function lineText(parts, old) {
+    return parts.map(p => typeof p === "string" ? p : p.r ? "[" + CS.friendly(p.r, old) + "]" : p.get ? "[" + p.get + "]" : p.end ? "." : "").join("").trim();
   }
-  CS.lineHTML = lineHTML; CS.lineText = lineText;
+  /* The line as it is written in the list; banned lines and mixes are kept by this. */
+  function lineKey(parts) {
+    return parts.map(p => typeof p === "string" ? p : p.r ? `__${p.r}__` : p.set ? "${" + p.set + "=" + lineKey(p.v) + "}" : p.get ? "${" + p.get + "}" : p.end ? "." : "").join("").trim();
+  }
+  CS.lineHTML = lineHTML; CS.lineText = lineText; CS.lineKey = lineKey;
 
   /* Saved mixes: ticked lines of one list, kept by name in the saved prompts folder (_mixes.json).
      Lines are kept as text, so a mix still works after the index is rebuilt. */
   let mixes = {};
   CS.mixes = {
     async load() { try { mixes = await CS.api.storeGet("mixes"); } catch { mixes = {}; } },
+    all: () => mixes,
+    async rename(from, to) { mixes[to] = mixes[from]; delete mixes[from]; await CS.api.storePut("mixes", mixes); },
     forList: list => Object.keys(mixes).filter(k => mixes[k].list === list).sort((a, b) => a.localeCompare(b)).map(k => ({ name: k, lines: mixes[k].lines })),
     /* The line numbers of a mix's lines in the list as it is now. */
     idxs(mixLines, d) {
       const want = new Set(mixLines);
       const out = [];
-      d.lines.forEach((l, i) => { if (want.has(lineText(l.p))) out.push(i); });
+      // Mixes saved before v6.0 hold the text shown in the menu instead of the line itself.
+      d.lines.forEach((l, i) => { if (want.has(lineKey(l.p)) || want.has(lineText(l.p)) || want.has(lineText(l.p, true))) out.push(i); });
       return out;
     },
     async save(name, list, idxs, d) {
-      mixes[name] = { list, lines: idxs.map(i => lineText(d.lines[i].p)), saved: new Date().toISOString().slice(0, 10) };
+      mixes[name] = { list, lines: idxs.map(i => lineKey(d.lines[i].p)), saved: new Date().toISOString().slice(0, 10) };
       await CS.api.storePut("mixes", mixes);
     },
     async remove(name) { delete mixes[name]; await CS.api.storePut("mixes", mixes); },
     /* The saved mix with exactly these lines, if there is one. */
     nameOf(list, idxs, d) {
       if (!idxs || !d) return null;
-      const have = idxs.map(i => d.lines[i] ? lineText(d.lines[i].p) : "").sort().join("\n");
-      const m = CS.mixes.forList(list).find(x => [...x.lines].sort().join("\n") === have);
+      const have = [...idxs].sort((a, b) => a - b).join();
+      const m = CS.mixes.forList(list).find(x => CS.mixes.idxs(x.lines, d).join() === have);
       return m ? m.name : null;
     },
   };
@@ -83,6 +90,7 @@
     let kb = -1, shown = [];
     // Tick mode: which lines are ticked.
     let ticking = !!opts.ticks && canTick;
+    const banned = (CS.bans && !d.virtual && CS.bans.idxs(listName, d)) || new Set();
     const ticked = new Set(opts.only && opts.only.length ? opts.only : opts.pick != null ? [opts.pick] : []);
     const mixesHere = canTick ? CS.mixes.forList(listName) : [];
     let filtered = [];
@@ -145,6 +153,17 @@
         b.append(el("span", { class: "pt", html: lineHTML(r.l.p) }));
         const c = pct(r); if (c) b.append(c);
         b.onclick = () => { opts.onPick(r.i); close(); };
+        if (!d.virtual && rows.length > 1) {  // never roll this line; it can still be picked by hand
+          const off = banned.has(r.i);
+          b.classList.toggle("banned", off);
+          const x = el("span", { class: "mixdel", role: "button", title: off ? "Banned: Random never picks it. Click to allow it again" : "Ban: Random never picks this line" }, off ? "🚫" : "⊘");
+          x.onclick = async e => {
+            e.stopPropagation();
+            if (banned.has(r.i)) { banned.delete(r.i); await CS.bans.remove(listName, lineKey(r.l.p)); } else { banned.add(r.i); await CS.bans.add(listName, r.l); }
+            const at = list.scrollTop; render(); list.scrollTop = at;
+          };
+          b.append(x);
+        }
         list.append(b); shown.push(b);
       }
       info.textContent = rs.length > MAX ? `Showing ${MAX} of ${rs.length}. Type to narrow it down.` : "";

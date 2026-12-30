@@ -4,17 +4,19 @@ Used by serve.py (standalone app) and by the Forge Neo extension, so both answer
 Never changes the lists. Writes inside the saved-prompts folder, and mix files ("Pick several" in
 wildcard form) only in a dc_mixes folder inside the folder the user chose for them.
 """
-import json, os, re, subprocess, sys, threading, time, urllib.request
+import json, os, re, subprocess, sys, threading, time, urllib.request, zlib
 from collections import Counter, OrderedDict
 
 VAR_RX = re.compile(r"\$\{(\w+)(=([^{}]*))?\}")
 SAFE_FILE = re.compile(r"^[A-Za-z0-9 _\-.()]+$")
 MIX_NAME = re.compile(r"[a-z0-9_]{1,80}")
-STORES = ("presets", "uber", "history", "mixes")
+STORES = ("presets", "uber", "history", "mixes", "bans", "characters", "tags")
+BACKUP_KIND = "drop-and-create-backup"
 # Drop and Create's version is the Wildcards 2027 release it is made for.
 # Change both together when moving to a new release.
-APP_VERSION = "v3.1.4"
+APP_VERSION = "v6.0"
 MIX_SUB = "dc_mixes"
+INDEX_VERSION = 2   # what tools/build_index.py writes; an index made by an older version is rebuilt
 RELEASE_API ="https://api.github.com/repos/Guyanonymous-x/guyanonymous_wildcards_2027/releases/latest"
 
 
@@ -29,16 +31,30 @@ class Library:
         self.taxonomy = taxonomy or os.path.join(root, "data", "taxonomy.json")
         self.builder = builder or os.path.join(root, "tools", "build_index.py")
         self.lock = threading.Lock()
+        # Lines with explicit wording are 19+ wherever they are (the same check as the index builder's).
+        self.adult_words = None
+        try:
+            with open(self.taxonomy, encoding="utf-8") as f:
+                words = json.load(f).get("adult_words")
+            self.adult_words = re.compile(words, re.I) if words else None
+        except (OSError, ValueError):
+            pass
         self.cache = OrderedDict()
         self.names = {}
         self.meta = {}
         self.search_rows = []
         self.loaded = False
+        self.job = {"state": "idle", "log": []}   # "Get the new lists"
         self.load()
 
     # ---------- index ----------
     def index_ok(self):
-        return os.path.exists(os.path.join(self.index, "meta.json")) and os.path.exists(os.path.join(self.index, "names.json"))
+        try:
+            with open(os.path.join(self.index, "meta.json"), encoding="utf-8") as f:
+                version = json.load(f).get("index_version")
+        except (OSError, ValueError):
+            return False
+        return version == INDEX_VERSION and os.path.exists(os.path.join(self.index, "names.json"))
 
     def rebuild(self):
         cmd = [sys.executable, "-I", self.builder, "--wildcards", self.wildcards, "--out", self.index,
@@ -150,7 +166,7 @@ class Library:
         lines = []
         for text, n in c.items():  # Counter keeps first-seen order
             parts = self.parse_line(text)
-            a = any(self.is_adult(r) for r in self._refs_of(parts))
+            a = any(self.is_adult(r) for r in self._refs_of(parts)) or bool(self.adult_words and self.adult_words.search(text))
             row = {"p": parts, "c": n}
             if a:
                 row["a"] = 1
@@ -178,6 +194,137 @@ class Library:
                     break
         hits.sort(key=lambda h: h[0])
         return [{"menu": m, "g": g, "s": s} for _, m, g, s in hits[:limit]]
+
+    def search_lines(self, q, adult=False, modules=None, limit=200):
+        """Lines that hold every word of q, from the text files the index builder writes. Returns
+        {hits: [{list, line, module}], more: True if there are more than limit}."""
+        self.ensure()
+        words = [w.encode("utf-8") for w in q.lower().split() if w]
+        folder = os.path.join(self.index, "text")
+        if not words or not os.path.isdir(folder):
+            return {"hits": [], "more": False, "missing": not os.path.isdir(folder)}
+        first = max(words, key=len)
+        known = [m["id"] for m in self.meta.get("modules", []) if adult or not m.get("adult")]
+        hits, more = [], False
+        for mod in known:
+            if modules and mod not in modules:
+                continue
+            path = os.path.join(folder, mod + ".z")
+            if not os.path.exists(path):
+                continue
+            room = limit if modules else max(25, limit // 6)   # a share for every module
+            got = []
+            with open(path, "rb") as f:
+                while len(got) <= room:
+                    size = f.read(4)
+                    if len(size) < 4:
+                        break
+                    raw = zlib.decompress(f.read(int.from_bytes(size, "big")))
+                    low = raw.lower()   # ASCII letters only, so both copies keep the same length
+                    pos = low.find(first)
+                    while pos >= 0 and len(got) <= room:
+                        start = low.rfind(b"\n", 0, pos) + 1
+                        end = low.find(b"\n", pos)
+                        end = len(low) if end < 0 else end
+                        tab = low.find(b"\t", start, end)
+                        if tab >= 0 and (adult or raw[start:start + 1] != b"!") and all(low.find(w, tab, end) >= 0 for w in words):
+                            got.append({"list": raw[start:tab].decode("utf-8").lstrip("!"), "line": raw[tab + 1:end].decode("utf-8"), "module": mod})
+                        pos = low.find(first, end)
+            more = more or len(got) > room
+            hits += got[:room]
+            if len(hits) >= limit:
+                return {"hits": hits[:limit], "more": True}
+        return {"hits": hits, "more": more}
+
+    # ---------- get the new lists ----------
+    def _get_lists(self):
+        folder = os.path.dirname(os.path.abspath(self.builder))
+        if folder not in sys.path:
+            sys.path.append(folder)
+        import get_lists
+        return get_lists
+
+    def lists_state(self):
+        """Which release is in the lists folder, which one this version is made for, and whether the app may fetch it."""
+        out = dict(self.job, have=self.meta.get("release"), made_for=".".join(APP_VERSION.split(".")[:2]), can=False)
+        try:
+            out["mb"] = round(sum(f[1] for f in self._get_lists().FILES) / 1e6)
+        except Exception:
+            return out
+        root, here = (os.path.normcase(os.path.abspath(p)) for p in (self.root, self.wildcards))
+        # Only a lists folder inside the app's own folder is replaced, never one you pointed it at.
+        out["can"] = here.startswith(root + os.sep)
+        return out
+
+    def update_lists(self):
+        with self.lock:
+            if self.job["state"] == "working":
+                return self.lists_state()
+            if not self.lists_state()["can"]:
+                raise ValueError("The lists are in a folder of your own, so the app won't replace them. Unzip the new release there yourself, then rebuild the index.")
+            self.job = {"state": "working", "log": []}
+
+        def log(text):
+            self.job["log"].append(str(text).strip())
+
+        def run():
+            try:
+                kept = self._get_lists().get_lists(self.wildcards, log=log, replace=True)
+                log("Reading the new lists (two or three minutes)...")
+                self.rebuild()
+                log("Ready.")
+                self.job = {"state": "done", "log": self.job["log"], "kept": kept if isinstance(kept, str) else None}
+            except Exception as e:
+                log(f"Stopped: {e}")
+                self.job = {"state": "failed", "log": self.job["log"], "error": str(e)}
+        threading.Thread(target=run, daemon=True).start()
+        return self.lists_state()
+
+    # ---------- backup ----------
+    def backup(self):
+        """Every saved prompt file and store, as one object the browser saves as a file."""
+        files = {}
+        os.makedirs(self.saved, exist_ok=True)
+        for fn in sorted(os.listdir(self.saved)):
+            p = os.path.join(self.saved, fn)
+            if os.path.isfile(p) and fn.lower().endswith((".txt", ".recipes.jsonl")):
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    files[fn] = f.read()
+        return {"kind": BACKUP_KIND, "version": 1, "app": APP_VERSION, "made": time.strftime("%Y-%m-%d %H:%M"),
+                "files": files, "stores": {k: self.store_get(k) for k in STORES}}
+
+    def restore(self, data):
+        """Puts a backup back. Nothing is lost: what is here now is backed up first, and a prompt file that
+        is here with other text is kept, with the backup's copy beside it as "<name> (restored).txt"."""
+        if not isinstance(data, dict) or data.get("kind") != BACKUP_KIND:
+            raise ValueError("That file isn't a Drop and Create backup.")
+        stores, files = data.get("stores") or {}, data.get("files") or {}
+        if not isinstance(stores, dict) or not isinstance(files, dict):
+            raise ValueError("That backup is damaged.")
+        for fn in files:
+            if not SAFE_FILE.match(str(fn)) or fn.startswith((".", "_")) or not fn.lower().endswith((".txt", ".recipes.jsonl")):
+                raise ValueError("Bad file name in the backup: " + str(fn)[:80])
+        os.makedirs(self.saved, exist_ok=True)
+        safety = os.path.join(self.saved, f"_before_restore_{time.strftime('%Y-%m-%d_%H%M%S')}.json")
+        with open(safety, "w", encoding="utf-8") as f:
+            json.dump(self.backup(), f, ensure_ascii=False)
+        added, kept = 0, 0
+        for fn, text in files.items():
+            p = os.path.join(self.saved, fn)
+            if os.path.exists(p):
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    if f.read() == text:
+                        continue
+                stem, ext = (fn[:-14], fn[-14:]) if fn.lower().endswith(".recipes.jsonl") else (fn[:-4], fn[-4:])
+                p = os.path.join(self.saved, f"{stem} (restored){ext}")
+                kept += 1
+            with open(p, "w", encoding="utf-8", newline="\n") as f:
+                f.write(str(text))
+            added += 1
+        for kind, value in stores.items():
+            if kind in STORES and isinstance(value, dict):
+                self.store_put(kind, dict(self.store_get(kind), **value))
+        return {"files": added, "beside": kept, "stores": len(stores), "safety": os.path.basename(safety)}
 
     # ---------- saved prompts ----------
     def _safe(self, fname, ext=".txt"):
@@ -294,6 +441,16 @@ class Library:
                 return 200, {"ready": self.index_ok(), "meta": self.meta if self.loaded else None,
                              "saved_dir": self.saved, "wildcards_dir": self.wildcards, "app_version": APP_VERSION,
                              "mix_dirs": self.mix_dirs, "mix_default": self.mix_folder("")}
+            if path == "lists_state":
+                return 200, self.lists_state()
+            if path == "update_lists" and method == "POST":
+                return 200, self.update_lists()
+            if path == "backup":
+                return 200, self.backup()
+            if path == "restore" and method == "POST":
+                return 200, self.restore(body)
+            if self.job["state"] == "working" and not self.index_ok():
+                return 503, {"error": "The new lists are being read. Try again in a minute."}
             self.ensure()
             if path == "subjects":
                 mid = query.get("menu", "")
@@ -306,7 +463,10 @@ class Library:
                 mod = query.get("module", "")
                 if not re.fullmatch(r"\w+", mod):
                     return 400, {"error": "bad module"}
-                return 200, json.load(open(os.path.join(self.index, "browse", mod + ".json"), encoding="utf-8"))
+                path = os.path.join(self.index, "browse", mod + ".json")
+                if not os.path.exists(path):   # older lists don't have this module
+                    return 200, {}
+                return 200, json.load(open(path, encoding="utf-8"))
             if path == "list":
                 return 200, self.get_list(query.get("name", ""))
             if path == "lists" and method == "POST":
@@ -314,6 +474,9 @@ class Library:
                 return 200, {n: self.get_list(n) for n in names}
             if path == "search":
                 return 200, self.search(query.get("q", ""), query.get("adult") == "1")
+            if path == "search_lines":
+                mods = [m for m in query.get("modules", "").split(",") if re.fullmatch(r"\w+", m)]
+                return 200, self.search_lines(query.get("q", ""), query.get("adult") == "1", mods)
             if path == "files":
                 return 200, self.list_files()
             if path == "file":

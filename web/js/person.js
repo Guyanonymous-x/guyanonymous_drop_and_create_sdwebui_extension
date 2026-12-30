@@ -15,7 +15,7 @@
   const LEN = [["full", "Full"], ["short", "Short"], ["medium", "Medium"], ["long", "Long"]];
   let makers = null, byKey = new Map();
   // kinds / ages: several ticked at once (null = just kind / age). Each roll then picks one of the makers they give.
-  let st = { kind: "woman", kinds: null, age: "", ages: null, len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false };
+  let st = { kind: "woman", kinds: null, age: "", ages: null, len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false, era: "" };
 
   function optsOf(s) {
     const o = [];
@@ -31,6 +31,25 @@
   const find = s => byKey.get(key(s.kind, optsOf(s), s.age));
   const kindsOf = s => s.kinds && s.kinds.length ? s.kinds : [s.kind];
   const agesOf = s => s.ages && s.ages.length ? s.ages : [s.age];
+  /* Dressed for a decade: the release's fashion of that decade (1850s to 2020s) with a maker that leaves the
+     clothes out, and the decade's own hair where the release has it, with a maker that leaves the hairstyle out. */
+  const DECADES = ["1850", "1860", "1870", "1880", "1890", "1900", "1910", "1920", "1930", "1940", "1950", "1960", "1970", "1980", "1990", "2000", "2010", "2020"];
+  const ERA_HAIR = { f: ["1860", "1870", "1890", "1910", "1920", "1930", "1940", "1950", "1960", "1970", "1980", "2000", "2010", "2020"], m: ["1920", "1930", "1960", "1980", "1990", "2000"] };
+  const SAYS = { f: ["She wears", "Her hair is"], m: ["He wears", "His hair is"], n: ["They wear", "Their hair is"] };
+  function eraLines(s) {
+    const out = [];
+    for (const k of kindsOf(s)) for (const a of agesOf(s)) for (const sex of PRON[k] === "f" || PRON[k] === "m" ? [PRON[k]] : ["f", "m"]) {
+      const hair = ERA_HAIR[sex].includes(s.era);
+      const get = o => byKey.get(key(k, o, a));
+      const own = hair && get(["named", "nohairstyle", "short"]), m = own || get(["named", "short"]);
+      if (!m || (!CS.adult && m.a)) continue;
+      const [wears, has] = SAYS[PRON[k] || "n"];
+      out.push({ p: [s.named ? { r: m.n } : { r: m.n, cap: 1 }, { end: 1 }, ` ${wears} `, { r: `culture_gw_tr${s.era}_${sex}` }, { end: 1 },
+        ...(own ? [` ${has} `, { r: `culture_tr${s.era}_hair_${sex}` }, { end: 1 }] : [])], c: 1, a: !!m.a });
+    }
+    return out;
+  }
+
   /* Every maker the choices give (several kinds x several age bands); combinations that don't exist are left out. */
   function combos(s) {
     const o = optsOf(s), out = [];
@@ -40,7 +59,7 @@
     }
     return out;
   }
-  const exists = s => combos(s).length > 0;
+  const exists = s => (s.era ? eraLines(s) : combos(s)).length > 0;
 
   /* If the current mix doesn't exist, move to the nearest one that does. */
   function repair() {
@@ -50,8 +69,9 @@
       s => s.cloth = "body", s => s.len = "full", s => s.len = "short",
     ];
     let s = Object.assign({}, st);
+    if (s.era) { s.age = ""; s.ages = null; if (!exists(s)) s.era = ""; if (exists(s)) { st = s; return; } }
     for (const t of tries) { t(s); if (exists(s)) { st = s; return; } }
-    st = { kind: st.kind, kinds: null, age: "", ages: null, len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false };
+    st = { kind: st.kind, kinds: null, age: "", ages: null, len: "full", cloth: "body", apparent: false, unlinked: false, traits: false, named: false, era: "" };
     if (!exists(st)) st.kind = "woman";
   }
 
@@ -95,6 +115,16 @@
       }
       return el("div", { class: "opt" }, el("label", {}, label, CS.tip(tip)), sg);
     };
+    const dec = el("select", {}, el("option", { value: "" }, "As chosen at Clothing"), ...DECADES.map(d => el("option", { value: d }, `Fashion of the ${d}s`)));
+    dec.value = st.era || "";
+    dec.onchange = () => { st.era = dec.value; changed(); };
+    row.append(el("div", { class: "opt" }, el("label", {}, "Dressed for", CS.tip("A decade dresses this person in the release's own fashion of that time, 1850s to 2020s, and gives them that decade's hair where the release has it. For any other clothes, use + Clothes under Add to the prompt.")), dec));
+    if (st.era) {
+      row.append(el("div", { class: "opt" }, el("label", {}, "Name", CS.tip("Named: the description starts “a woman, …” so it can follow a name of your own.")),
+        el("div", { class: "seg" }, ...[[false, "No name"], [true, "Named"]].map(([v, t]) => el("button", { class: st.named === v ? "on" : "", onclick: () => { st.named = v; changed(); } }, t)))));
+      box.append(row, el("div", { class: "muted small", style: "margin-top:6px" }, "A short description, then the clothes and hair of the decade. In Detailed mode, open it to pick any of them."));
+      return;
+    }
     row.append(seg("Length", st.len, LEN, (v, s) => s.len = v, "How much is said about the person: Full is the longest, Short the briefest. Greyed out: not made for this mix of choices."));
     row.append(seg("Clothing", st.cloth, CLOTH, (v, s) => s.cloth = v,
       "Body only: the body is described and clothes are not; pick clothes with an add-on or in the Outfit menu. With clothes: an outfit is described too. Topless, bottomless and nude are shown only while “I'm 19+” is on."));
@@ -164,6 +194,10 @@
 
   /* One list for the root: the maker itself, or a list made here that calls each maker the choices give. */
   function listName() {
+    if (st.era) {
+      const lines = eraLines(st);
+      return CS.virtualList("@person:" + st.era + (st.named ? "n" : "") + ":" + lines.map(l => l.p[0].r + l.p[3].r.slice(-1)).join("+"), "Person", lines);
+    }
     const cs = combos(st);
     if (!cs.length) { const m = find(st); return m ? m.n : "f_create_random_woman"; }
     if (cs.length === 1) return cs[0].n;

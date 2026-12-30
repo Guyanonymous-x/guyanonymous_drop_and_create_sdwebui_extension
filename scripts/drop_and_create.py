@@ -124,7 +124,7 @@ def _build_in_background():
                 return
     lib = get_lib()
     if not lib.loaded:
-        print("[Drop and Create] Reading the wildcard lists (first start, about a minute)...")
+        print("[Drop and Create] Reading the wildcard lists (first start, two or three minutes)...")
         try:
             lib.rebuild()
             print("[Drop and Create] Ready.")
