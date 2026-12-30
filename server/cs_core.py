@@ -14,9 +14,9 @@ STORES = ("presets", "uber", "history", "mixes", "bans", "characters", "tags")
 BACKUP_KIND = "drop-and-create-backup"
 # Drop and Create's version is the Wildcards 2027 release it is made for.
 # Change both together when moving to a new release.
-APP_VERSION = "v6.0"
+APP_VERSION = "v6.0.1"
 MIX_SUB = "dc_mixes"
-INDEX_VERSION = 2   # what tools/build_index.py writes; an index made by an older version is rebuilt
+INDEX_VERSION = 3   # what tools/build_index.py writes; an index made by an older version is rebuilt
 RELEASE_API ="https://api.github.com/repos/Guyanonymous-x/guyanonymous_wildcards_2027/releases/latest"
 
 
@@ -31,14 +31,6 @@ class Library:
         self.taxonomy = taxonomy or os.path.join(root, "data", "taxonomy.json")
         self.builder = builder or os.path.join(root, "tools", "build_index.py")
         self.lock = threading.Lock()
-        # Lines with explicit wording are 19+ wherever they are (the same check as the index builder's).
-        self.adult_words = None
-        try:
-            with open(self.taxonomy, encoding="utf-8") as f:
-                words = json.load(f).get("adult_words")
-            self.adult_words = re.compile(words, re.I) if words else None
-        except (OSError, ValueError):
-            pass
         self.cache = OrderedDict()
         self.names = {}
         self.meta = {}
@@ -166,7 +158,7 @@ class Library:
         lines = []
         for text, n in c.items():  # Counter keeps first-seen order
             parts = self.parse_line(text)
-            a = any(self.is_adult(r) for r in self._refs_of(parts)) or bool(self.adult_words and self.adult_words.search(text))
+            a = any(self.is_adult(r) for r in self._refs_of(parts))
             row = {"p": parts, "c": n}
             if a:
                 row["a"] = 1

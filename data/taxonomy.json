@@ -315,7 +315,6 @@
   "fetish",
   "kink"
  ],
- "adult_words": "\\b(?:penis(?:es)?|scrotums?|vulvas?|labia|clitoris|vaginas?|testicles|semen|ejaculat\\w*|orgasm\\w*|masturbat\\w*|dildos?|vibrators?|sex toys?|pubic hair)\\b|\\bnipples? (?:visible|showing|bare|exposed|area open)\\b|\\bgenitals (?:visible|showing|bare|exposed)\\b|\\b(?:wholly|completely|fully|entirely|totally|stark) (?:nude|naked)\\b|\\bnude (?:man|woman|men|women|person|people|body|bodies|figures?|wrestlers?|athletes?|but for|apart from|except)\\b|\\bnaked (?:man|woman|men|women|person|people|body|bodies|figures?|and)\\b|\\bbare[- ]breast(?:s|ed)?\\b|\\bnude adults?\\b|\\bnothing at all, nude\\b|\\b(?:nude|naked), the (?:whole )?body\\b|\\bnude and wearing only\\b|\\bnaked bike\\b|\\bwalking (?:nude|naked)\\b|\\bleave the buttocks bare\\b",
  "views": [
   [
    "empty",

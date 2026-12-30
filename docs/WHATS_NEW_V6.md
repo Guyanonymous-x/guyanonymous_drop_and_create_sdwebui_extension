@@ -54,3 +54,7 @@ The new modules come in sets that share one subject:
 - **The same thing in different shots.** A place comes empty, framed or with people. A pub crawl comes as one person, a pair, a group or a crowd. A wrestler comes as athlete, career, match, training, entrance, weigh-in or crowd.
 - **By place and era:** city, then era, then place; or wrestling style, then decade.
 - **By level or stage:** workmanship, cost and condition 1 to 5; injury stages; graphic levels 1 to 6.
+
+## Drop and Create v6.0.1
+
+- Plain-nudity lists in the core modules show again with the 19+ switch off, as before v6.0; only Adult, Medical Graphic, the 18+ faith lists and the lists named nude, topless or bottomless are behind the switch.

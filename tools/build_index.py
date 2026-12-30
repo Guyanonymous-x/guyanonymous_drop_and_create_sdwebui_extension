@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-INDEX_VERSION = 2
+INDEX_VERSION = 3  # 3 in v6.0.1: indexes made by v6.0 hid lists by their wording, so they are made again
 
 
 def read_lines(path):
@@ -170,16 +170,10 @@ def main():
     log(f"read all in {time.time()-t0:.1f}s; unknown calls: {len(unknown)}")
 
     # 3. 19+ flags. A list is 19+ if it sits in an adult folder, has an adult word in its name,
-    #    or every one of its lines has explicit wording or calls a 19+ list.
+    #    or every one of its lines calls a 19+ list. The wording of a line is never read for this.
     afold = [f.rstrip("/") + "/" for f in tax["adult_folders"]]
     atok = set(tax["adult_name_tokens"])
     adult = set()
-    words = re.compile(tax["adult_words"], re.I) if tax.get("adult_words") else None
-    explicit = {}  # list name -> its lines with explicit wording
-    if words:
-        for nm, rl in calls.items():
-            if words.search("\n".join(rl)):  # the whole list at once first; most have none
-                explicit[nm] = {l for l in rl if words.search(l)}
     for nm in names:
         p = paths[nm]
         if any(p.startswith(f) for f in afold) or atok & set(nm.split("_")):
@@ -193,8 +187,7 @@ def main():
             if nm in adult:
                 continue
             rl = calls[nm]
-            own = explicit.get(nm, ())
-            if rl and all(l in own or any(x in adult for x in r) for l, r in rl.items()):
+            if rl and all(any(x in adult for x in r) for r in rl.values()):
                 adult.add(nm)
                 changed = True
     by_mod = Counter(paths[n].split("/")[0] for n in adult)
@@ -416,11 +409,10 @@ def main():
                 f.write(len(packed).to_bytes(4, "big") + packed)
                 block.clear()
             for nm in members:
-                own = explicit.get(nm, ())
                 for l, r in calls[nm].items():
                     if r and len(re.sub(r"__\S+?__", "", l)) <= 12:
                         continue  # only calls other lists
-                    block.append(("!" if nm in adult or l in own or any(x in adult for x in r) else "") + f"{nm}\t{l}\n")
+                    block.append(("!" if nm in adult or any(x in adult for x in r) else "") + f"{nm}\t{l}\n")
                     size += len(block[-1])
                 if size > 1 << 20:
                     flush()
